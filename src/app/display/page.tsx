@@ -145,12 +145,11 @@ export default function DisplayPage() {
     });
   }, [employees, currentPrizeTier, gameStateRef]);
 
-  // Reduced delay for "instant" feel from VIP remote
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       const pickTimer = setTimeout(() => {
         handlePickWinner();
-      }, 300); // Fast reaction time
+      }, 300);
 
       return () => clearTimeout(pickTimer);
     }
@@ -187,15 +186,16 @@ export default function DisplayPage() {
 
     if (winnerId && winnerData) {
       // PRE-SAVE the winner document for immediate UI update in leaderboard
+      // Ensure no 'undefined' values are passed to Firestore
       const winnerHistoryRef = doc(collection(db, 'winners'));
       setDocumentNonBlocking(winnerHistoryRef, {
         id: winnerHistoryRef.id,
         employeeId: winnerId,
-        name: winnerData.name,
-        imageUrl: winnerData.imageUrl,
-        chibiImageUrl: winnerData.chibiImageUrl,
-        title: winnerData.title,
-        department: winnerData.department,
+        name: winnerData.name || "",
+        imageUrl: winnerData.imageUrl || "",
+        chibiImageUrl: winnerData.chibiImageUrl || "",
+        title: winnerData.title || "",
+        department: winnerData.department || "",
         timestamp: Date.now(),
         prizeId: currentPrizeTier?.id || 'unknown',
         prizeName: currentPrizeTier?.name || 'Gala Award',
@@ -205,7 +205,6 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
     }
     
-    // Clear game state
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: '', 
       showResult: false, 
@@ -407,4 +406,3 @@ export default function DisplayPage() {
     </div>
   );
 }
-
