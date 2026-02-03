@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useCallback, useState, useMemo } from 'react';
+import Link from 'next/link';
 import { 
   useFirestore, 
   useDoc, 
@@ -19,7 +20,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, AlertTriangle, Trophy } from 'lucide-react';
+import { RefreshCcw, AlertTriangle, Trophy, Home } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import {
   AlertDialog,
@@ -203,7 +204,18 @@ export default function DisplayPage() {
             <p className="text-secondary font-bold tracking-[0.4em] uppercase text-xs">MytelPay - PAY IT YOUR WAY</p>
           </div>
         </div>
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-4">
+          <Link href="/">
+            <Button 
+              variant="ghost" 
+              size="sm"
+              className="text-white/60 hover:text-white hover:bg-white/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
+            >
+              <Home className="w-4 h-4 mr-2" />
+              Back to Portal
+            </Button>
+          </Link>
+
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button 
@@ -235,7 +247,7 @@ export default function DisplayPage() {
             </AlertDialogContent>
           </AlertDialog>
 
-          <div className="text-right">
+          <div className="text-right ml-4">
             <div className="text-sm text-muted-foreground uppercase tracking-widest">VIP Connection</div>
             <div className="flex items-center gap-2 justify-end">
                <div className={`w-3 h-3 rounded-full ${gameState.activeVip ? 'bg-green-500 shadow-[0_0_10px_green]' : 'bg-gray-700'}`} />

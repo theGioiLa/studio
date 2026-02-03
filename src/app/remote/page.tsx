@@ -2,6 +2,7 @@
 
 import { useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { 
   useFirestore, 
   useDoc, 
@@ -15,7 +16,8 @@ import {
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { Trophy, RefreshCw, Users } from 'lucide-react';
+import { Trophy, RefreshCw, Users, ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 function RemoteContent() {
   const searchParams = useSearchParams();
@@ -72,9 +74,19 @@ function RemoteContent() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center p-6 overflow-x-hidden">
+    <div className="min-h-screen bg-background flex flex-col items-center p-6 overflow-x-hidden relative">
+      {/* Role Selection Link */}
+      <div className="absolute top-6 left-6 z-50">
+        <Link href="/">
+          <Button variant="ghost" size="sm" className="text-white/40 hover:text-white hover:bg-white/10 text-[10px] font-black uppercase tracking-widest gap-2">
+            <ArrowLeft className="w-3 h-3" />
+            Switch Role
+          </Button>
+        </Link>
+      </div>
+
       {/* Header section - Always centered */}
-      <div className="text-center w-full py-8">
+      <div className="text-center w-full py-8 mt-12 md:mt-0">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -168,7 +180,7 @@ function RemoteContent() {
         </AnimatePresence>
       </div>
 
-      {/* Recent Winners Section - Addresses "lost the list" feedback */}
+      {/* Recent Winners Section */}
       <div className="w-full max-w-md mt-8">
         <div className="flex items-center gap-3 mb-4 opacity-50">
           <Users className="w-4 h-4 text-primary" />
