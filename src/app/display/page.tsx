@@ -20,7 +20,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2 } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import {
@@ -116,7 +116,8 @@ export default function DisplayPage() {
   }, [prizes, totalWinnersCount]);
 
   const handlePickWinner = useCallback(async () => {
-    if (!employees || !currentPrizeTier) return;
+    if (!employees || !currentPrizeTier || processingLockRef.current) return;
+    processingLockRef.current = true;
 
     const availablePool = employees.filter(e => e.status === 'available');
     if (availablePool.length === 0) {
@@ -145,10 +146,9 @@ export default function DisplayPage() {
 
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
-      processingLockRef.current = true;
       const pickTimer = setTimeout(() => {
         handlePickWinner();
-      }, 4000); 
+      }, 3000); 
 
       return () => clearTimeout(pickTimer);
     }
@@ -294,7 +294,7 @@ export default function DisplayPage() {
              {isGalaComplete ? (
                 <div className="text-4xl font-black italic uppercase text-secondary animate-pulse flex items-center gap-3"><CheckCircle2 className="w-10 h-10" /> All Awards Presented</div>
              ) : (
-               <div className="space-y-4">
+               <div className="space-y-6">
                 <div className="flex flex-col items-center gap-2">
                   <div className={cn(
                     "text-xl font-bold uppercase tracking-[0.6em] italic transition-all duration-500",
@@ -309,13 +309,21 @@ export default function DisplayPage() {
                   )}
                 </div>
 
-                <div className="inline-flex items-center gap-4 px-6 py-3 bg-white/5 border border-white/10 rounded-full backdrop-blur-xl">
-                   <div className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-primary" />
-                      <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
-                        Opportunity Pool: <span className="text-white font-bold">{availableCount} / {totalParticipantsCount}</span>
-                      </span>
-                   </div>
+                <div className="flex flex-col items-center gap-4">
+                  <div className="flex items-center gap-4 px-6 py-3 bg-white/5 border border-white/10 rounded-full backdrop-blur-xl">
+                    <div className="flex items-center gap-2 border-r border-white/10 pr-4">
+                        <BarChart3 className="w-4 h-4 text-secondary" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                          Progress: <span className="text-secondary font-bold">{totalWinnersCount} / {totalAwardCapacity}</span> Awards
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Users className="w-4 h-4 text-primary" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                          Opportunity Pool: <span className="text-white font-bold">{availableCount} / {totalParticipantsCount}</span>
+                        </span>
+                    </div>
+                  </div>
                 </div>
                </div>
              )}

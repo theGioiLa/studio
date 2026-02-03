@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo, useRef } from 'react';
@@ -35,7 +34,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
     return Array(setsCount).fill(employees).flat();
   }, [employees, setsCount]);
 
-  const fullLoopWidth = employees.length * itemWidth;
+  const fullLoopWidth = (employees.length || 1) * itemWidth;
 
   useEffect(() => {
     if (employees.length === 0) return;
@@ -44,29 +43,25 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       setShowWinnerUI(false);
       setIsStopping(false);
       
-      // Phase 1: Acceleration to constant fast loop
+      // Phase 1: Constant loop for spinning
       controls.start({
-        x: [0, -fullLoopWidth * 2],
+        x: [0, -fullLoopWidth],
         transition: {
           x: {
-            duration: 3,
-            ease: "easeIn",
+            duration: 1.5,
+            ease: "linear",
             repeat: Infinity,
           }
         }
       });
-    } else if (winnerId && !showWinnerUI) {
+    } else if (winnerId && !showWinnerUI && isSpinning) {
+      // Transition to stop
       setIsStopping(true);
       
       const winnerIndex = employees.findIndex(e => e.id === winnerId);
       if (winnerIndex !== -1) {
         // Calculate the target position: 
-        // We want to land on a set that is far enough to allow smooth deceleration
-        // targetX = -(index * width) but we add several full loops for a long slow down
-        const currentX = (controls as any).get()?.x || 0;
-        const currentPosInLoop = Math.abs(currentX % fullLoopWidth);
-        
-        // Find a landing point roughly 3-4 loops away for dramatic effect
+        // We land on a set that is far enough to allow smooth deceleration
         const targetSetIndex = 15; 
         const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth );
 
@@ -74,7 +69,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           x: targetX,
           transition: {
             duration: 6,
-            ease: [0.23, 1, 0.32, 1], // Power4.easeOut / Casino-style deceleration
+            ease: [0.23, 1, 0.32, 1], // Casino-style deceleration
           }
         }).then(() => {
           setShowWinnerUI(true);
@@ -82,6 +77,11 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           if (onFinish) onFinish();
         });
       }
+    } else if (!isSpinning && !winnerId) {
+      // Reset position if needed
+      controls.set({ x: 0 });
+      setShowWinnerUI(false);
+      setIsStopping(false);
     }
   }, [isSpinning, winnerId, employees, controls, fullLoopWidth, isStopping, showWinnerUI, onFinish]);
 
@@ -90,7 +90,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       ref={containerRef}
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
     >
-      {/* Selection Center Indicator (The Orange Line/Zone) */}
+      {/* Selection Center Indicator */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
@@ -99,10 +99,10 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
       {/* Center Pointers */}
       <div className="absolute left-1/2 top-4 z-30 -translate-x-1/2 pointer-events-none animate-bounce">
-        <div className="w-8 h-8 bg-secondary rotate-45 shadow-[0_0_20px_rgba(247,148,29,1)]" style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} />
+        <div className="w-8 h-8 bg-secondary shadow-[0_0_20px_rgba(247,148,29,1)]" style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} />
       </div>
       <div className="absolute left-1/2 bottom-4 z-30 -translate-x-1/2 pointer-events-none animate-bounce rotate-180">
-        <div className="w-8 h-8 bg-secondary rotate-45 shadow-[0_0_20px_rgba(247,148,29,1)]" style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} />
+        <div className="w-8 h-8 bg-secondary shadow-[0_0_20px_rgba(247,148,29,1)]" style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} />
       </div>
 
       <motion.div
@@ -125,7 +125,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
             >
               <div className="relative w-full h-full">
                 <Image 
-                  src={emp.imageUrl || "https://picsum.photos/seed/default/400/500"} 
+                  src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/400/500`} 
                   alt={emp.name} 
                   fill 
                   className={cn("object-cover", isSpinning && !isStopping && "blur-[1px]")}
