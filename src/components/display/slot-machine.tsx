@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
@@ -22,10 +21,12 @@ interface SlotMachineProps {
 
 export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotMachineProps) {
   const [scrollX, setScrollX] = useState(0);
-  const [randomOffset, setRandomOffset] = useState(0);
+  const scrollRef = useRef(0);
+  const animationFrameRef = useRef<number | null>(null);
   const finishedForIdRef = useRef<string | null>(null);
-  const [computedTargetX, setComputedTargetX] = useState<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const targetXRef = useRef<number | null>(null);
+  const randomOffsetRef = useRef(0);
+  
   const itemWidth = 280; 
   
   const repeatedEmployees = employees.length > 0 
@@ -34,64 +35,64 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   
   useEffect(() => {
     if (isSpinning) {
-      setRandomOffset((Math.random() - 0.5) * 60);
+      randomOffsetRef.current = (Math.random() - 0.5) * 60;
       finishedForIdRef.current = null;
-      setComputedTargetX(null);
+      targetXRef.current = null;
     }
   }, [isSpinning]);
 
   useEffect(() => {
-    let animationFrame: number;
-    let currentX = scrollX;
+    const totalSetWidth = employees.length * itemWidth;
+    if (totalSetWidth === 0) return;
 
     const animate = () => {
-      const totalSetWidth = employees.length * itemWidth;
-      if (totalSetWidth === 0) return;
-
       if (isSpinning) {
         // Constant high-speed spin
-        currentX -= 95; 
-        if (currentX < -(totalSetWidth * 5)) {
-          currentX += totalSetWidth;
+        scrollRef.current -= 95; 
+        if (scrollRef.current < -(totalSetWidth * 5)) {
+          scrollRef.current += totalSetWidth;
         }
-        setScrollX(currentX);
-        animationFrame = requestAnimationFrame(animate);
+        setScrollX(scrollRef.current);
+        animationFrameRef.current = requestAnimationFrame(animate);
       } else if (winnerId) {
         // Stopping logic with easing
         const winnerIndex = employees.findIndex(e => e.id === winnerId);
         if (winnerIndex !== -1) {
-          let targetX = computedTargetX;
-          if (targetX === null) {
-            const currentPosIndex = Math.abs(currentX) / itemWidth;
+          if (targetXRef.current === null) {
+            const currentPosIndex = Math.abs(scrollRef.current) / itemWidth;
             const targetSet = Math.ceil(currentPosIndex / employees.length) + 1;
-            targetX = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
-            setComputedTargetX(targetX);
+            targetXRef.current = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffsetRef.current );
           }
 
-          const diff = targetX! - currentX;
+          const diff = targetXRef.current! - scrollRef.current;
           if (Math.abs(diff) > 1) {
             // Smooth easing into the target
-            currentX += diff * 0.15; 
-            setScrollX(currentX);
-            animationFrame = requestAnimationFrame(animate);
+            scrollRef.current += diff * 0.15; 
+            setScrollX(scrollRef.current);
+            animationFrameRef.current = requestAnimationFrame(animate);
           } else {
-            setScrollX(targetX!);
-            // CRITICAL: Use ref to ensure onFinish is only called once per winner
+            scrollRef.current = targetXRef.current!;
+            setScrollX(scrollRef.current);
+            // Ensure onFinish is only called once per winnerId
             if (onFinish && finishedForIdRef.current !== winnerId) {
               finishedForIdRef.current = winnerId;
               onFinish();
             }
           }
-        } else if (onFinish && finishedForIdRef.current !== 'no-winner') {
-           finishedForIdRef.current = 'no-winner';
-           onFinish();
+        } else {
+           if (onFinish && finishedForIdRef.current !== 'no-winner') {
+             finishedForIdRef.current = 'no-winner';
+             onFinish();
+           }
         }
       }
     };
 
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [isSpinning, winnerId, employees, itemWidth, scrollX, randomOffset, onFinish, computedTargetX]);
+    animationFrameRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+    };
+  }, [isSpinning, winnerId, employees.length, onFinish]);
 
   return (
     <div className="relative w-full h-[480px] overflow-hidden flex items-center">
@@ -132,7 +133,6 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       </div>
 
       <div
-        ref={containerRef}
         className="flex items-center absolute h-full px-[50%]"
         style={{ transform: `translateX(${scrollX}px)` }}
       >

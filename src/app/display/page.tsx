@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -77,7 +76,7 @@ export default function DisplayPage() {
   const [countdown, setCountdown] = useState(0);
   
   // Guard references to prevent double processing and double dialogs
-  const isProcessingRef = useRef(false);
+  const processingLockRef = useRef(false);
   const selectionTimerRef = useRef<NodeJS.Timeout | null>(null);
   const winnerDialogTriggeredRef = useRef<string | null>(null);
   const hasResetStaleState = useRef(false);
@@ -231,7 +230,7 @@ export default function DisplayPage() {
       });
       setSpinParticipants([]);
       setShowWinnerDialog(false);
-      isProcessingRef.current = false;
+      processingLockRef.current = false;
       winnerDialogTriggeredRef.current = null;
       toast({ title: "Session Reset", description: "Awards history cleared." });
     } catch (err) {
@@ -242,18 +241,18 @@ export default function DisplayPage() {
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (isProcessingRef.current) return;
+    if (processingLockRef.current) return;
     if (!gameState?.isSpinning || gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
       if (gameState?.isSpinning) updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       return;
     }
     
-    isProcessingRef.current = true;
+    processingLockRef.current = true;
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
     if (participants.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      isProcessingRef.current = false;
+      processingLockRef.current = false;
       return;
     }
 
@@ -269,7 +268,7 @@ export default function DisplayPage() {
       }
 
       if (winnerId) {
-        // ONLY update currentWinnerId in gameState. 
+        // Double check winner status one more time before committing
         updateDocumentNonBlocking(gameStateRef, { 
           isSpinning: false, 
           currentWinnerId: winnerId, 
@@ -278,12 +277,12 @@ export default function DisplayPage() {
       }
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      isProcessingRef.current = false;
+      processingLockRef.current = false;
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, totalWinnersCount, totalAwardCapacity, spinParticipants, gameStateRef]);
 
   useEffect(() => {
-    if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
+    if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       if (!selectionTimerRef.current) {
         selectionTimerRef.current = setTimeout(() => {
           handleProcessWinner();
@@ -345,7 +344,7 @@ export default function DisplayPage() {
       lastUpdate: Date.now() 
     });
     setSpinParticipants([]);
-    isProcessingRef.current = false;
+    processingLockRef.current = false;
   };
 
   const currentWinnerData = useMemo(() => {
@@ -448,6 +447,7 @@ export default function DisplayPage() {
         <div className="flex-1 overflow-hidden whitespace-nowrap"><div className="inline-block animate-marquee">TOGETHER! • MYTELPAY GALA NIGHT 2025 • CELEBRATING SUCCESS • PAY IT YOUR WAY • </div></div>
       </footer>
 
+      {/* WINNER DIALOG - Only one instance to prevent duplicate popups */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button[aria-label='Close']]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
