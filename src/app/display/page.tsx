@@ -120,6 +120,16 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
 
+  // Clean up "orphan" spins (spins without a trigger) on load
+  useEffect(() => {
+    if (gameState?.isSpinning && !gameState.triggerBy && user) {
+       updateDocumentNonBlocking(gameStateRef, {
+         isSpinning: false,
+         lastUpdate: Date.now()
+       });
+    }
+  }, [gameState?.isSpinning, gameState?.triggerBy, gameStateRef, user]);
+
   // Lock participants when spin starts to prevent carousel glitches
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
@@ -152,6 +162,7 @@ export default function DisplayPage() {
       showResult: false,
       triggerBy: '',
       currentWinnerId: '',
+      activeVip: '',
       lastUpdate: Date.now()
     });
     setSpinParticipants([]);
@@ -229,6 +240,7 @@ export default function DisplayPage() {
     updateDocumentNonBlocking(gameStateRef, {
       currentWinnerId: '',
       showResult: false,
+      triggerBy: '',
       lastUpdate: Date.now()
     });
   };
