@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, Suspense, useMemo } from 'react';
@@ -43,9 +44,10 @@ function RemoteContent() {
 
   // Find winner info from employees list
   const winnerInfo = useMemo(() => {
-    if (!gameState?.currentWinnerId || !employees) return null;
+    // Only show winner if showResult is true AND we have an ID
+    if (!gameState?.currentWinnerId || !gameState?.showResult || !employees) return null;
     return employees.find(e => e.id === gameState.currentWinnerId);
-  }, [gameState?.currentWinnerId, employees]);
+  }, [gameState?.currentWinnerId, gameState?.showResult, employees]);
 
   useEffect(() => {
     if (!user) return;
@@ -67,11 +69,16 @@ function RemoteContent() {
     // Trigger spin state immediately
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
+      showResult: false,
       triggerBy: vipName,
       lastUpdate: Date.now(),
       currentWinnerId: '' // Reset winner for new spin
     });
   };
+
+  // Determine if we should show "Spinning" state
+  // Spinning if: explicitly spinning OR (has winner but reveal is not yet triggered by main display)
+  const isCurrentlyBusy = gameState?.isSpinning || (gameState?.currentWinnerId && !gameState?.showResult);
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center p-6 overflow-x-hidden relative">
@@ -101,8 +108,8 @@ function RemoteContent() {
       {/* Main Interaction Area - Centered vertically in available space */}
       <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md py-4">
         <AnimatePresence mode="wait">
-          {gameState?.isSpinning ? (
-            // SPINNING STATE
+          {isCurrentlyBusy ? (
+            // SPINNING STATE (Show until showResult is true)
             <motion.div
               key="spinning-state"
               initial={{ opacity: 0, scale: 0.9 }}
@@ -120,7 +127,7 @@ function RemoteContent() {
               <p className="text-muted-foreground mt-4 text-xs font-bold tracking-[0.3em] uppercase opacity-60">Watch the Big Screen</p>
             </motion.div>
           ) : winnerInfo ? (
-            // WINNER REVEALED STATE
+            // WINNER REVEALED STATE (Only shows when showResult is true)
             <motion.div
               key="winner-revealed"
               initial={{ opacity: 0, y: 30 }}
@@ -183,7 +190,7 @@ function RemoteContent() {
       {/* Recent Winners Section */}
       <div className="w-full max-w-md mt-8">
         <div className="flex items-center gap-3 mb-4 opacity-50">
-          <Users className="w-4 h-4 text-primary" />
+          <Trophy className="w-4 h-4 text-primary" />
           <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-white">Recent Winners</h3>
           <div className="h-px flex-1 bg-white/10" />
         </div>

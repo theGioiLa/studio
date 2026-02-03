@@ -79,6 +79,7 @@ export default function DisplayPage() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
+  // Lock participants when spin starts to prevent index shifting
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
       const participants = employees.filter(e => e.status === 'available');
@@ -91,6 +92,7 @@ export default function DisplayPage() {
   const displayEmployees = useMemo(() => {
     if (gameState?.isSpinning) return spinParticipants;
     if (gameState?.currentWinnerId && employees) {
+      // Keep winner in the list so the carousel doesn't glitch while stopping
       return spinParticipants.length > 0 ? spinParticipants : employees.filter(e => e.status === 'available' || e.id === gameState.currentWinnerId);
     }
     return employees?.filter(e => e.status === 'available') || [];
@@ -126,6 +128,7 @@ export default function DisplayPage() {
       
       setDocumentNonBlocking(gameStateRef, {
         isSpinning: false,
+        showResult: false,
         triggerBy: '',
         currentWinnerId: '',
         mode: 'live',
@@ -149,6 +152,7 @@ export default function DisplayPage() {
     });
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: false,
+      showResult: false,
       triggerBy: '',
       currentWinnerId: '',
       activeVip: '',
@@ -167,6 +171,8 @@ export default function DisplayPage() {
       if (result.winnerId) {
         const winnerData = employees.find(e => e.id === result.winnerId);
         if (!winnerData) return;
+        
+        // Add to history
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -177,18 +183,23 @@ export default function DisplayPage() {
           timestamp: Date.now(),
           prizeRank: 'Excellence Award 2025'
         }, { merge: true });
+
+        // Update employee status
         const winnerRef = doc(db, 'employees', result.winnerId);
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
+
+        // Stop spinning but DON'T show result yet
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
+          showResult: false,
           currentWinnerId: result.winnerId,
           lastUpdate: Date.now()
         });
       } else {
-        updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+        updateDocumentNonBlocking(gameStateRef, { isSpinning: false, showResult: false });
       }
     } catch (error) {
-      updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+      updateDocumentNonBlocking(gameStateRef, { isSpinning: false, showResult: false });
     }
   }, [employees, db, gameStateRef, user]);
 
@@ -204,14 +215,20 @@ export default function DisplayPage() {
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId) {
       setShowWinnerDialog(true);
+      // Synchronize with remote by showing result globally
+      updateDocumentNonBlocking(gameStateRef, {
+        showResult: true,
+        lastUpdate: Date.now()
+      });
     }
-  }, [gameState?.currentWinnerId]);
+  }, [gameState?.currentWinnerId, gameStateRef]);
 
   const closeWinnerDialog = () => {
     setShowWinnerDialog(false);
-    // Prepare for next spin by clearing current winner display
+    // Prepare for next spin by clearing current winner display state
     updateDocumentNonBlocking(gameStateRef, {
       currentWinnerId: '',
+      showResult: false,
       lastUpdate: Date.now()
     });
   };
