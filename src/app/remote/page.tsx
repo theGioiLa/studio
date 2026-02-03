@@ -1,47 +1,43 @@
 
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { toggleSpin, registerVipConnection } from '@/app/actions';
+import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
-import { db } from '@/lib/firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
 
 function RemoteContent() {
   const searchParams = useSearchParams();
   const vipName = searchParams.get('vipName') || 'Guest';
-  const [isSpinning, setIsSpinning] = useState(false);
+  const db = useFirestore();
+
+  const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
+  const { data: gameState } = useDoc(gameStateRef);
 
   useEffect(() => {
-    // Announce connection
-    registerVipConnection(vipName);
-
-    // Sync state
-    const unsub = onSnapshot(doc(db, 'gameState', 'current'), (snapshot) => {
-      const data = snapshot.data();
-      if (data) {
-        setIsSpinning(data.isSpinning);
-      }
+    // Announce connection to the main display
+    updateDocumentNonBlocking(gameStateRef, {
+      activeVip: vipName,
+      lastVipConnection: Date.now()
     });
+  }, [vipName, gameStateRef]);
 
-    return () => unsub();
-  }, [vipName]);
-
-  const handleSpin = async () => {
-    if (isSpinning) return;
+  const handleSpin = () => {
+    if (gameState?.isSpinning) return;
     
     // Haptic feedback
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate(200);
     }
 
-    try {
-      await toggleSpin(true, vipName);
-    } catch (err) {
-      console.error(err);
-    }
+    updateDocumentNonBlocking(gameStateRef, {
+      isSpinning: true,
+      triggerBy: vipName,
+      lastUpdate: Date.now(),
+      currentWinnerId: '' // Reset winner for the new spin
+    });
   };
 
   return (
@@ -58,7 +54,7 @@ function RemoteContent() {
 
       <div className="flex-1 flex flex-col items-center justify-center w-full">
         <AnimatePresence mode="wait">
-          {!isSpinning ? (
+          {!gameState?.isSpinning ? (
             <motion.div
               key="spin-button"
               initial={{ scale: 0.8, opacity: 0 }}
