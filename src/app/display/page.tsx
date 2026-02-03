@@ -14,7 +14,7 @@ import {
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { collection, doc, query, orderBy, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, query, orderBy, getDocs } from 'firebase/firestore';
 import { SlotMachine } from '@/components/display/slot-machine';
 import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
@@ -65,6 +65,7 @@ export default function DisplayPage() {
   const isProcessingRef = useRef(false);
   const hasResetStaleState = useRef(false);
   const employeesRefInternal = useRef<Employee[]>([]);
+  const winnersCountRef = useRef(0);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -89,11 +90,18 @@ export default function DisplayPage() {
     }
   }, [employees]);
 
+  useEffect(() => {
+    if (winners) {
+      winnersCountRef.current = winners.length;
+    }
+  }, [winners]);
+
   const winningEmployee = useMemo(() => {
     if (!gameState?.currentWinnerId || !employees) return null;
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
+  // Cleanup orphaned spinning states on load
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -107,6 +115,7 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
+  // Auto-seed mock data if empty
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
@@ -206,15 +215,14 @@ export default function DisplayPage() {
   }, [employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (isGalaComplete) {
+    if (isProcessingRef.current) return;
+    
+    const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
+    
+    if (participants.length === 0 || !user) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       return;
     }
-
-    // Use participants that were locked at start of spin
-    const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
-    
-    if (participants.length === 0 || !user || isProcessingRef.current) return;
     
     isProcessingRef.current = true;
     try {
@@ -235,7 +243,7 @@ export default function DisplayPage() {
           imageUrl: winnerData.imageUrl,
           title: winnerData.title,
           timestamp: Date.now(),
-          prizeRank: totalWinnersCount + 1
+          prizeRank: winnersCountRef.current + 1
         }, { merge: true });
 
         // Update employee status
@@ -256,8 +264,9 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, user, spinParticipants, isGalaComplete, totalWinnersCount]);
+  }, [db, gameStateRef, user, spinParticipants]);
 
+  // Stable selection timer
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
       const timer = setTimeout(() => {
@@ -274,7 +283,8 @@ export default function DisplayPage() {
         showResult: true,
         lastUpdate: Date.now()
       });
-      isProcessingRef.current = false;
+      // Delay resetting processing ref to prevent immediate re-trigger
+      setTimeout(() => { isProcessingRef.current = false; }, 1000);
     }
   }, [gameState?.currentWinnerId, gameStateRef]);
 
@@ -287,6 +297,7 @@ export default function DisplayPage() {
       lastUpdate: Date.now()
     });
     setSpinParticipants([]);
+    isProcessingRef.current = false;
   };
 
   if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing Gala System...</div>;

@@ -36,7 +36,7 @@ export const employees = [
       "name": "Mr. Zaw Lin",
       "position": "Chief Information Technology Officer",
       "department": "",
-      "imageUrl": "",
+      "imageUrl": "https://s3.mytel.com.mm/uiv3/W0JANWRlZjdlOWU=/Mr.Ko_Zaw_Linn_-_CIO_Mytel.jpg",
       "role": "VVIP"
     },
     {
