@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, Suspense, useMemo, useState } from 'react';
+import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { 
   useFirestore, 
@@ -27,6 +27,7 @@ function RemoteContent() {
   const [loggedInVip, setLoggedInVip] = useState<{ id: string; name: string; role: string; isSuperAdmin: boolean } | null>(null);
   const [loginError, setLoginError] = useState('');
   const [isOptimisticSpinning, setIsOptimisticSpinning] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -89,10 +90,17 @@ function RemoteContent() {
     });
   };
 
+  const handleInputFocus = () => {
+    // Thêm độ trễ ngắn để đảm bảo bàn phím đã bắt đầu xuất hiện và viewport đã thay đổi
+    setTimeout(() => {
+      inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
+  };
+
   if (!loggedInVip) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center overflow-y-auto">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm py-12">
           <div className="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center mb-8 border-2 border-primary/20 mx-auto shadow-[0_0_30px_rgba(237,0,140,0.2)]">
             <Lock className="w-10 h-10 text-primary" />
           </div>
@@ -102,12 +110,14 @@ function RemoteContent() {
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-primary/40" />
               <Input
+                ref={inputRef}
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder="Official ID"
                 value={vipIdInput}
                 onChange={(e) => setVipIdInput(e.target.value.replace(/[^0-9]/g, ''))}
+                onFocus={handleInputFocus}
                 className="bg-white/5 border-white/10 h-16 pl-14 text-xl font-bold rounded-2xl focus:ring-primary"
               />
             </div>
