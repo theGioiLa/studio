@@ -16,7 +16,7 @@ import {
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { Trophy, RefreshCw, ArrowLeft, Lock, Key, AlertCircle } from 'lucide-react';
+import { Trophy, RefreshCw, ArrowLeft, Lock, Key, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -29,6 +29,7 @@ const AUTHORIZED_VIPS = [
 ];
 
 const SPIN_LIMIT = 2;
+const GLOBAL_WINNER_LIMIT = 15;
 
 function RemoteContent() {
   const db = useFirestore();
@@ -47,7 +48,7 @@ function RemoteContent() {
 
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
-  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc'), limit(5)), [db]);
+  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
   
   const vipUsageRef = useMemoFirebase(() => 
     loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null
@@ -55,11 +56,15 @@ function RemoteContent() {
 
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees } = useCollection(employeesRef);
-  const { data: recentWinners } = useCollection(winnersQuery);
+  const { data: allWinners } = useCollection(winnersQuery);
   const { data: usageData } = useDoc(vipUsageRef);
 
+  const totalWinnersCount = allWinners?.length || 0;
+  const isGalaComplete = totalWinnersCount >= GLOBAL_WINNER_LIMIT;
   const spinsUsed = usageData?.spinCount || 0;
-  const isLimitReached = loggedInVip?.role !== 'admin' && spinsUsed >= SPIN_LIMIT;
+  const isVipLimitReached = loggedInVip?.role !== 'admin' && spinsUsed >= SPIN_LIMIT;
+  
+  const isSpinDisabled = isGalaComplete || isVipLimitReached;
 
   const winnerInfo = useMemo(() => {
     if (!gameState?.currentWinnerId || !gameState?.showResult || !employees) return null;
@@ -91,7 +96,7 @@ function RemoteContent() {
   };
 
   const handleSpin = () => {
-    if (gameState?.isSpinning || !user || !loggedInVip || isLimitReached) return;
+    if (gameState?.isSpinning || !user || !loggedInVip || isSpinDisabled) return;
     
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate(200);
@@ -180,12 +185,28 @@ function RemoteContent() {
             </span>
           </div>
           <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {loggedInVip.name}</h1>
+          <div className="mt-2 text-[10px] text-muted-foreground uppercase font-black tracking-widest opacity-60">
+            Awards Remaining: {GLOBAL_WINNER_LIMIT - totalWinnersCount}
+          </div>
         </motion.div>
       </div>
 
       <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md py-4">
         <AnimatePresence mode="wait">
-          {isCurrentlyBusy ? (
+          {isGalaComplete ? (
+            <motion.div
+              key="gala-complete"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex flex-col items-center text-center p-8 bg-card/40 rounded-[2rem] border border-secondary/30"
+            >
+              <CheckCircle2 className="w-20 h-20 text-secondary mb-6 animate-pulse" />
+              <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Complete</h2>
+              <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest leading-relaxed">
+                All {GLOBAL_WINNER_LIMIT} lucky winners have been selected. Thank you for your participation.
+              </p>
+            </motion.div>
+          ) : isCurrentlyBusy ? (
             <motion.div
               key="spinning-state"
               initial={{ opacity: 0, scale: 0.9 }}
@@ -225,12 +246,12 @@ function RemoteContent() {
 
               <button
                 onClick={handleSpin}
-                disabled={isLimitReached}
+                disabled={isSpinDisabled}
                 className="w-full bg-primary hover:bg-primary/90 text-white font-black py-5 rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-95 shadow-lg glow-pink disabled:opacity-50 disabled:grayscale"
               >
                 <RefreshCw className="w-6 h-6" />
                 <span className="italic uppercase tracking-widest text-sm">
-                  {isLimitReached ? 'NO SPINS LEFT' : 'START NEXT SPIN'}
+                  {isGalaComplete ? 'EVENT COMPLETE' : isVipLimitReached ? 'NO SPINS LEFT' : 'START NEXT SPIN'}
                 </span>
               </button>
             </motion.div>
@@ -244,17 +265,17 @@ function RemoteContent() {
             >
               <button
                 onClick={handleSpin}
-                disabled={!user || isLimitReached}
+                disabled={!user || isSpinDisabled}
                 className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_60px_rgba(237,0,140,0.6)] active:scale-90 transition-all relative group disabled:opacity-50 disabled:grayscale"
               >
-                {!isLimitReached && <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />}
-                <span className="tracking-tighter italic">{isLimitReached ? 'DONE' : 'SPIN'}</span>
-                <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4">
-                  {isLimitReached ? 'LIMIT REACHED' : 'TAP TO START'}
+                {!isSpinDisabled && <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />}
+                <span className="tracking-tighter italic">{isGalaComplete ? 'END' : isVipLimitReached ? 'DONE' : 'SPIN'}</span>
+                <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4 text-center px-4">
+                  {isGalaComplete ? 'ALL AWARDS GIVEN' : isVipLimitReached ? 'LIMIT REACHED' : 'TAP TO START'}
                 </span>
               </button>
               <div className="mt-8 text-white/40 text-[10px] font-black uppercase tracking-[0.5em]">
-                {isLimitReached ? 'Thank you for participating' : 'Ready for the Ceremony'}
+                {isGalaComplete ? 'The Ceremony has Concluded' : 'Ready for the Ceremony'}
               </div>
             </motion.div>
           )}
@@ -269,8 +290,8 @@ function RemoteContent() {
         </div>
         
         <div className="space-y-3 w-full">
-          {recentWinners && recentWinners.length > 0 ? (
-            recentWinners.map((winner) => (
+          {allWinners && allWinners.length > 0 ? (
+            allWinners.slice(0, 5).map((winner) => (
               <motion.div 
                 key={winner.id}
                 initial={{ opacity: 0, x: -20 }}
@@ -284,7 +305,7 @@ function RemoteContent() {
                   <div className="text-sm font-bold text-white truncate">{winner.name}</div>
                   <div className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest truncate">{winner.title}</div>
                 </div>
-                <Trophy className="w-4 h-4 text-secondary shrink-0" />
+                <div className="text-[10px] font-black italic text-secondary">#{totalWinnersCount - allWinners.indexOf(winner)}</div>
               </motion.div>
             ))
           ) : (

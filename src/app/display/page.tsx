@@ -20,7 +20,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, AlertTriangle, Trophy, Home, X } from 'lucide-react';
+import { RefreshCcw, AlertTriangle, Trophy, Home, X, CheckCircle2 } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
 import {
@@ -51,6 +51,8 @@ interface Employee {
   status: 'available' | 'won';
 }
 
+const GLOBAL_WINNER_LIMIT = 15;
+
 export default function DisplayPage() {
   const db = useFirestore();
   const auth = useAuth();
@@ -77,6 +79,9 @@ export default function DisplayPage() {
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
+
+  const totalWinnersCount = winners?.length || 0;
+  const isGalaComplete = totalWinnersCount >= GLOBAL_WINNER_LIMIT;
 
   useEffect(() => {
     if (employees) {
@@ -119,6 +124,14 @@ export default function DisplayPage() {
         { name: "Julia Roberts", title: "Data Analyst", department: "Operations", imageUrl: "https://picsum.photos/seed/10/400/500" },
         { name: "Kevin Hart", title: "Comms Director", department: "Communications", imageUrl: "https://picsum.photos/seed/11/400/500" },
         { name: "Laura Palmer", title: "Legal Counsel", department: "Legal", imageUrl: "https://picsum.photos/seed/12/400/500" },
+        { name: "Michael Scott", title: "Regional Manager", department: "Sales", imageUrl: "https://picsum.photos/seed/13/400/500" },
+        { name: "Pam Beesly", title: "Office Administrator", department: "Admin", imageUrl: "https://picsum.photos/seed/14/400/500" },
+        { name: "Jim Halpert", title: "Account Manager", department: "Sales", imageUrl: "https://picsum.photos/seed/15/400/500" },
+        { name: "Dwight Schrute", title: "Assistant Regional Manager", department: "Sales", imageUrl: "https://picsum.photos/seed/16/400/500" },
+        { name: "Angela Martin", title: "Head of Accounting", department: "Finance", imageUrl: "https://picsum.photos/seed/17/400/500" },
+        { name: "Oscar Martinez", title: "Accountant", department: "Finance", imageUrl: "https://picsum.photos/seed/18/400/500" },
+        { name: "Kevin Malone", title: "Accountant", department: "Finance", imageUrl: "https://picsum.photos/seed/19/400/500" },
+        { name: "Stanley Hudson", title: "Sales Rep", department: "Sales", imageUrl: "https://picsum.photos/seed/20/400/500" },
       ];
 
       for (const emp of mockEmployees) {
@@ -193,6 +206,11 @@ export default function DisplayPage() {
   }, [employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
+    if (isGalaComplete) {
+      updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+      return;
+    }
+
     // Use participants that were locked at start of spin
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
@@ -217,7 +235,7 @@ export default function DisplayPage() {
           imageUrl: winnerData.imageUrl,
           title: winnerData.title,
           timestamp: Date.now(),
-          prizeRank: 1 // Excellence Award
+          prizeRank: totalWinnersCount + 1
         }, { merge: true });
 
         // Update employee status
@@ -238,7 +256,7 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, user, spinParticipants]);
+  }, [db, gameStateRef, user, spinParticipants, isGalaComplete, totalWinnersCount]);
 
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
@@ -289,6 +307,11 @@ export default function DisplayPage() {
           </div>
         </div>
         <div className="flex items-center gap-4">
+          <div className="px-6 h-12 flex flex-col justify-center items-center border-x border-white/5">
+             <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">Awards Given</div>
+             <div className="text-xl font-black text-white">{totalWinnersCount} / {GLOBAL_WINNER_LIMIT}</div>
+          </div>
+
           <Link href="/">
             <Button 
               variant="ghost" 
@@ -355,7 +378,15 @@ export default function DisplayPage() {
           </div>
 
           <div className="mt-12 text-center z-10">
-             {gameState.isSpinning ? (
+             {isGalaComplete ? (
+                <div className="flex flex-col items-center gap-4">
+                  <div className="text-5xl font-black italic uppercase tracking-tighter text-gold animate-pulse flex items-center gap-4">
+                    <CheckCircle2 className="w-12 h-12 text-secondary" />
+                    Gala Complete
+                  </div>
+                  <p className="text-muted-foreground uppercase tracking-[0.4em] text-sm">All {GLOBAL_WINNER_LIMIT} awards have been presented</p>
+                </div>
+             ) : gameState.isSpinning ? (
                <div className="flex flex-col items-center gap-4">
                  <div className="text-5xl font-black italic uppercase tracking-tighter text-secondary animate-bounce text-gold">Spinning...</div>
                  <div className="px-8 py-3 bg-primary/20 border-2 border-primary text-white rounded-full font-bold uppercase text-sm tracking-widest glow-pink">
@@ -409,7 +440,7 @@ export default function DisplayPage() {
                <h2 className="text-5xl font-black italic uppercase tracking-tighter text-white mb-2">
                  CONGRATULATIONS!
                </h2>
-               <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm">Official Winner Selected</div>
+               <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm">Winner {totalWinnersCount} of {GLOBAL_WINNER_LIMIT}</div>
             </div>
 
             {winningEmployee && (
