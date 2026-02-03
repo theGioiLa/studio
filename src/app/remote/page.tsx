@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
@@ -21,13 +22,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { employees as rawEmployees } from '../display/employees';
 
-// Dynamically generate authorized VIP list from employees data
+// Dynamically generate authorized VIP list from employees.js
 const AUTHORIZED_VIPS = rawEmployees
   .filter(e => e.role !== 'Normal')
   .map(e => ({
-    id: e.id || e.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    id: (e.id || e.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString(),
     name: e.name,
-    role: e.role.toLowerCase().includes('vvip') ? 'admin' : 'vip'
+    role: e.role === 'VVIP' ? 'admin' : 'vip'
   }));
 
 const GLOBAL_WINNER_LIMIT = 15;
@@ -86,12 +87,13 @@ function RemoteContent() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
+    // Case-insensitive check against authorized list
     const found = AUTHORIZED_VIPS.find(v => v.id.toLowerCase() === vipIdInput.toLowerCase());
     if (found) {
       setLoggedInVip(found);
       setLoginError('');
     } else {
-      setLoginError('Invalid VIP ID. Please try again.');
+      setLoginError('Invalid VIP/VVIP ID. Please try your employee ID.');
     }
   };
 
@@ -141,13 +143,13 @@ function RemoteContent() {
             <Lock className="w-10 h-10 text-primary" />
           </div>
           <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">VIP Portal</h1>
-          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Enter your VIP ID to control the spin</p>
+          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Enter your Official ID to access</p>
           
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
               <Input
-                placeholder="Enter VIP ID"
+                placeholder="Official Employee ID"
                 value={vipIdInput}
                 onChange={(e) => setVipIdInput(e.target.value)}
                 className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold"
@@ -189,7 +191,7 @@ function RemoteContent() {
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
             <span className="text-primary font-black uppercase tracking-widest text-[10px]">
-              Authorized VIP Controller
+              {loggedInVip.role === 'admin' ? 'VVIP Administrative Access' : 'VIP Authorized Controller'}
             </span>
           </div>
           <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {loggedInVip.name}</h1>

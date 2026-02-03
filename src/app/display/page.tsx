@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -14,7 +15,7 @@ import {
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { collection, doc, query, orderBy, getDocs } from 'firebase/firestore';
+import { collection, doc, query, orderBy, getDocs, writeBatch } from 'firebase/firestore';
 import { SlotMachine } from '@/components/display/slot-machine';
 import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
@@ -117,37 +118,45 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
-  // Seed data from employees.js if empty
+  // Seed data from employees.js
   useEffect(() => {
     async function checkAndSeed() {
-      if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
+      if (!user || isLoadingEmployees) return;
       
+      // Perform upsert for each employee in the file to ensure data is updated
       rawEmployees.forEach((emp, index) => {
-        const docId = emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '') || `emp-${index}`;
+        const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
         const employeeData: Employee = {
           id: docId,
           name: emp.name,
-          title: emp.position || 'Employee',
+          title: emp.position || 'Gala Participant',
           department: emp.department || 'MytelPay',
           imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
           status: 'available'
         };
-        setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
+        // Check if employee already exists to avoid overwriting "won" status
+        const existing = employees?.find(e => e.id === docId);
+        if (!existing) {
+          setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
+        }
       });
       
-      setDocumentNonBlocking(gameStateRef, {
-        isSpinning: false,
-        showResult: false,
-        triggerBy: '',
-        currentWinnerId: '',
-        mode: 'live',
-        lastUpdate: Date.now(),
-        activeVip: ''
-      }, { merge: true });
+      // Initialize game state if it doesn't exist
+      if (!gameState) {
+        setDocumentNonBlocking(gameStateRef, {
+          isSpinning: false,
+          showResult: false,
+          triggerBy: '',
+          currentWinnerId: '',
+          mode: 'live',
+          lastUpdate: Date.now(),
+          activeVip: ''
+        }, { merge: true });
+      }
     }
 
     checkAndSeed();
-  }, [user, employees, isLoadingEmployees, db, gameStateRef]);
+  }, [user, employees, isLoadingEmployees, db, gameStateRef, gameState]);
 
   // Lock participants when spin starts
   useEffect(() => {
@@ -174,11 +183,18 @@ export default function DisplayPage() {
     const winnersSnap = await getDocs(collection(db, 'winners'));
     winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
     
-    // Reset employees status
-    employees?.forEach(employee => {
-      if (employee.status !== 'available') {
-        updateDocumentNonBlocking(doc(db, 'employees', employee.id), { status: 'available' });
-      }
+    // Reset employees status and sync with file again
+    rawEmployees.forEach((emp, index) => {
+        const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
+        const employeeData = {
+          id: docId,
+          name: emp.name,
+          title: emp.position || 'Gala Participant',
+          department: emp.department || 'MytelPay',
+          imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
+          status: 'available'
+        };
+        setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
     });
 
     // Reset VIP usage
@@ -199,8 +215,8 @@ export default function DisplayPage() {
     isProcessingRef.current = false;
     lastProcessedSpinRef.current = null;
     setTimeout(() => setIsResetting(false), 1000);
-    toast({ title: "Session Reset", description: "All awards history and VIP usage has been cleared." });
-  }, [employees, db, gameStateRef, toast, user]);
+    toast({ title: "Session Reset", description: "Data synced with official list and history cleared." });
+  }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
     if (isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) {
@@ -332,7 +348,7 @@ export default function DisplayPage() {
                 className="border-primary/20 hover:bg-primary/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
               >
                 <RefreshCcw className={`w-4 h-4 mr-2 ${isResetting ? 'animate-spin' : ''}`} />
-                Reset Session
+                Reset & Sync
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent className="bg-card border-primary/20">
@@ -342,7 +358,7 @@ export default function DisplayPage() {
                   Confirm Reset
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-muted-foreground">
-                  This will clear all winner history and reset the employees status. Are you sure?
+                  This will clear winner history and re-sync employee data from the official list. Are you sure?
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
