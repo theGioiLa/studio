@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { 
@@ -8,7 +9,10 @@ import {
   useCollection, 
   useMemoFirebase,
   setDocumentNonBlocking,
-  deleteDocumentNonBlocking
+  deleteDocumentNonBlocking,
+  useAuth,
+  useUser,
+  initiateAnonymousSignIn
 } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
@@ -31,9 +35,10 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, UserPlus, Trash2, Edit2, Users, ShieldCheck, Filter, Search, Crown } from 'lucide-react';
+import { ArrowLeft, UserPlus, Trash2, Edit2, Users, ShieldCheck, Filter, Search, Crown, Lock, Key } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
+import { motion } from 'framer-motion';
 
 interface Employee {
   id: string;
@@ -72,7 +77,14 @@ const DEPARTMENTS = [
 
 export default function AdminPage() {
   const db = useFirestore();
+  const auth = useAuth();
+  const { user, isUserLoading: isAuthLoading } = useUser();
   const { toast } = useToast();
+
+  const [adminIdInput, setAdminIdInput] = useState('');
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const { data: employees, isLoading } = useCollection<Employee>(employeesRef);
   
@@ -90,12 +102,35 @@ export default function AdminPage() {
     status: 'available'
   });
 
+  useEffect(() => {
+    if (!isAuthLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [user, isAuthLoading, auth]);
+
+  const handleAdminLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!employees) return;
+
+    const found = employees.find(e => 
+      e.id.toLowerCase() === adminIdInput.toLowerCase() && 
+      e.role === 'Super Admin'
+    );
+
+    if (found) {
+      setIsAuthorized(true);
+      setLoginError('');
+      toast({ title: "Authorized", description: `Welcome back, ${found.name}` });
+    } else {
+      setLoginError('Access Denied. Only Super Admins can access this panel.');
+    }
+  };
+
   const sortedAndFilteredEmployees = useMemo(() => {
     if (!employees) return [];
     
     let filtered = [...employees];
 
-    // Search filter
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       filtered = filtered.filter(e => 
@@ -105,19 +140,14 @@ export default function AdminPage() {
       );
     }
 
-    // Role filter
     if (roleFilter !== 'all') {
       filtered = filtered.filter(e => e.role === roleFilter);
     }
 
-    // Sorting by role priority then name
     return filtered.sort((a, b) => {
       const priorityA = ROLE_PRIORITY[a.role] || 99;
       const priorityB = ROLE_PRIORITY[b.role] || 99;
-      
-      if (priorityA !== priorityB) {
-        return priorityA - priorityB;
-      }
+      if (priorityA !== priorityB) return priorityA - priorityB;
       return a.name.localeCompare(b.name);
     });
   }, [employees, roleFilter, searchQuery]);
@@ -160,6 +190,41 @@ export default function AdminPage() {
     setIsDialogOpen(true);
   };
 
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
+        <Toaster />
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm">
+          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-primary/20">
+            <Lock className="w-10 h-10 text-primary" />
+          </div>
+          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Control</h1>
+          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Super Admin Authentication</p>
+          <form onSubmit={handleAdminLogin} className="space-y-4">
+            <div className="relative">
+              <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
+              <Input
+                placeholder="Enter Super Admin ID"
+                value={adminIdInput}
+                onChange={(e) => setAdminIdInput(e.target.value)}
+                className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold"
+              />
+            </div>
+            {loginError && <div className="text-destructive text-xs font-bold uppercase tracking-widest">{loginError}</div>}
+            <Button type="submit" className="w-full h-14 text-lg font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest">
+              Unlock System
+            </Button>
+            <Link href="/" className="block pt-4">
+              <Button variant="ghost" className="text-white/40 text-xs uppercase font-bold tracking-widest">
+                <ArrowLeft className="w-3 h-3 mr-2" /> Back to Home
+              </Button>
+            </Link>
+          </form>
+        </motion.div>
+      </div>
+    );
+  }
+
   if (isLoading) return <div className="h-screen bg-background flex items-center justify-center font-black text-primary animate-pulse">LOADING SYSTEM...</div>;
 
   return (
@@ -167,7 +232,7 @@ export default function AdminPage() {
       <Toaster />
       <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6">
         <div className="flex items-center gap-6">
-          <Link href="/remote">
+          <Link href="/">
             <Button variant="ghost" size="icon" className="rounded-full bg-white/5 hover:bg-white/10 text-white">
               <ArrowLeft className="w-5 h-5" />
             </Button>
