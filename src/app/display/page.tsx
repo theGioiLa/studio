@@ -236,25 +236,25 @@ export default function DisplayPage() {
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    // Critical: Multi-layered safety check to prevent double winners
-    if (!user || isProcessingRef.current) return;
+    // 1. Strict processing lock
+    if (isProcessingRef.current) return;
     
-    // Check current state again to be absolutely sure
-    if (gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
+    // 2. Check current state to prevent duplicates
+    if (!gameState?.isSpinning || gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
       if (gameState?.isSpinning) updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       return;
     }
     
-    if (!gameState?.isSpinning) return;
+    // 3. Set lock immediately
+    isProcessingRef.current = true;
 
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
     if (participants.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+      isProcessingRef.current = false;
       return;
     }
-    
-    isProcessingRef.current = true;
 
     try {
       const aiPromise = selectWinner({ employees: participants });
@@ -270,6 +270,7 @@ export default function DisplayPage() {
 
       const winnerData = participants.find(e => e.id === winnerId);
       if (winnerId && winnerData) {
+        // Final sanity check on winner availability
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -295,8 +296,7 @@ export default function DisplayPage() {
       }
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-    } finally {
-      // isProcessingRef is kept true until Dialog is fully handled
+      isProcessingRef.current = false;
     }
   }, [db, gameStateRef, user, spinParticipants, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, totalWinnersCount, totalAwardCapacity]);
 
@@ -424,9 +424,9 @@ export default function DisplayPage() {
         <div className="flex-1 overflow-hidden whitespace-nowrap"><div className="inline-block animate-marquee">TOGETHER! • MYTELPAY GALA NIGHT 2025 • CELEBRATING SUCCESS • PAY IT YOUR WAY • </div></div>
       </footer>
 
-      {/* WINNER DIALOG - NO CLOSE BUTTON (HIDDEN WITH [&>button]:hidden) */}
+      {/* WINNER DIALOG - STRICT ACCESSIBILITY AND UI LOCK */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&>button]:hidden">
+        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button[aria-label='Close']]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
             <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
             <DialogDescription className="text-white/60 text-center font-bold">A new winner has been selected from the awards pool.</DialogDescription>
