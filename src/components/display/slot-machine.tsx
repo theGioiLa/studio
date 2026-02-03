@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo, useRef } from 'react';
@@ -25,50 +26,46 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const [showWinnerUI, setShowWinnerUI] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const itemWidth = 280; // 260px width + 20px gap
-  const containerRef = useRef<HTMLDivElement>(null);
   
-  // Create a stable long strip for the infinite look
-  const setsCount = 40; 
+  // Optimized repeated count to reduce DOM nodes while maintaining infinite feel
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    return Array(setsCount).fill(employees).flat();
-  }, [employees, setsCount]);
+    const sets = 25; 
+    return Array(sets).fill(employees).flat();
+  }, [employees]);
 
   const fullLoopWidth = (employees.length || 1) * itemWidth;
 
   useEffect(() => {
     if (employees.length === 0) return;
 
-    // Phase 1: Constant loop for spinning - ONLY if no winnerId yet
     if (isSpinning && !winnerId && !isStopping) {
       setShowWinnerUI(false);
       controls.start({
         x: [0, -fullLoopWidth],
         transition: {
           x: {
-            duration: 1.5,
+            duration: 1.2, // Slightly faster for excitement
             ease: "linear",
             repeat: Infinity,
           }
         }
       });
     } 
-    // Phase 2: Transition to stop at the specific winner once winnerId is provided
     else if (isSpinning && winnerId && !isStopping && !showWinnerUI) {
       setIsStopping(true);
       
       const winnerIndex = employees.findIndex(e => e.id === winnerId);
       if (winnerIndex !== -1) {
-        // Calculate the target position: 
-        // We land on a set that is far enough to allow smooth deceleration
-        const targetSetIndex = 15; 
+        // Precise landing calculation
+        const targetSetIndex = 12; 
         const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth );
 
         controls.start({
           x: targetX,
           transition: {
-            duration: 6,
-            ease: [0.23, 1, 0.32, 1], // Casino-style deceleration curve
+            duration: 5,
+            ease: [0.23, 1, 0.32, 1], // Suspensful deceleration
           }
         }).then(() => {
           setShowWinnerUI(true);
@@ -77,7 +74,6 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         });
       }
     } 
-    // Phase 3: Reset state when not spinning
     else if (!isSpinning && !winnerId) {
       controls.stop();
       controls.set({ x: 0 });
@@ -88,8 +84,8 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
   return (
     <div 
-      ref={containerRef}
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
+      style={{ contain: 'paint layout' }}
     >
       {/* Selection Center Indicator */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
@@ -120,7 +116,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
             <div
               key={`${emp.id}-${idx}`}
               className={cn(
-                "w-[260px] h-[380px] mx-[10px] bg-card rounded-[2.5rem] overflow-hidden border-2 border-white/5 relative shrink-0 transition-transform duration-500",
+                "w-[260px] h-[380px] mx-[10px] bg-card rounded-[2.5rem] overflow-hidden border-2 border-white/5 relative shrink-0 transition-all duration-500",
                 isHighlighted && "border-secondary glow-gold scale-110 z-40 shadow-[0_0_100px_rgba(247,148,29,0.5)]"
               )}
             >
@@ -164,3 +160,4 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
     </div>
   );
 }
+

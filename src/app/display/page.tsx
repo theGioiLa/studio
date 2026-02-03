@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -144,11 +145,12 @@ export default function DisplayPage() {
     });
   }, [employees, currentPrizeTier, gameStateRef]);
 
+  // Reduced delay for "instant" feel from VIP remote
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       const pickTimer = setTimeout(() => {
         handlePickWinner();
-      }, 2000); 
+      }, 300); // Fast reaction time
 
       return () => clearTimeout(pickTimer);
     }
@@ -167,24 +169,15 @@ export default function DisplayPage() {
     }
   }, [gameState?.currentWinnerId, gameStateRef]);
 
-  // Stable Countdown logic
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (showWinnerDialog && countdown > 0) {
       timer = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            return 0;
-          }
-          return prev - 1;
-        });
+        setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
       }, 1000);
     }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [showWinnerDialog]);
+    return () => { if (timer) clearInterval(timer); };
+  }, [showWinnerDialog, countdown]);
 
   const closeWinnerDialog = () => {
     if (countdown > 0) return;
@@ -193,6 +186,7 @@ export default function DisplayPage() {
     const winnerData = employees?.find(e => e.id === winnerId);
 
     if (winnerId && winnerData) {
+      // PRE-SAVE the winner document for immediate UI update in leaderboard
       const winnerHistoryRef = doc(collection(db, 'winners'));
       setDocumentNonBlocking(winnerHistoryRef, {
         id: winnerHistoryRef.id,
@@ -211,13 +205,15 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
     }
     
-    setShowWinnerDialog(false);
+    // Clear game state
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: '', 
       showResult: false, 
       triggerBy: '', 
       lastUpdate: Date.now() 
     });
+    
+    setShowWinnerDialog(false);
     processingLockRef.current = false;
     winnerDialogTriggeredRef.current = null;
   };
@@ -411,3 +407,4 @@ export default function DisplayPage() {
     </div>
   );
 }
+
