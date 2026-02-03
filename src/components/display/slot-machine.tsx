@@ -26,15 +26,16 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const [showWinnerUI, setShowWinnerUI] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   
-  // Ref to store a consistent random offset for the landing position
+  // Center of card is 130px. Including 10px side gap, center of slot is 140px.
+  // We use a safe zone of 80px around the center (100px to 180px) to prevent landing on edges.
   const stopOffsetRef = useRef(140);
   
   const itemWidth = 280; // 260px width + 20px gap
   
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    // Increase sets to ensure we always have enough items for long deceleration
-    const sets = 40; 
+    // OPTIMIZATION: Reduce from 40 to 15 sets to minimize DOM weight during rapid spin
+    const sets = 15; 
     return Array(sets).fill(employees).flat();
   }, [employees]);
 
@@ -50,7 +51,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         x: [0, -fullLoopWidth],
         transition: {
           x: {
-            duration: 0.7, // Fast rotation
+            duration: 0.8, // Snappy fast rotation
             ease: "linear",
             repeat: Infinity,
           }
@@ -63,19 +64,17 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       
       const winnerIndex = employees.findIndex(e => e.id === winnerId);
       if (winnerIndex !== -1) {
-        // Calculate a random offset to land within the center area of the card
-        // Card is 260px wide, center is at 130px. Including 10px side gap, center of slot is 140px.
-        // We land in a safe zone of 100px around the center (from 90px to 190px of the 280px slot)
-        stopOffsetRef.current = 140 + (Math.random() - 0.5) * 100;
+        // LANDING LOGIC: Target the center of the card with a slight random offset (+/- 40px)
+        stopOffsetRef.current = 140 + (Math.random() - 0.5) * 80;
 
-        // Choose a set far enough in the future to allow smooth deceleration
-        const targetSetIndex = 25; 
+        // Use enough sets to allow smooth 6s deceleration
+        const targetSetIndex = 12; 
         const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth + stopOffsetRef.current );
 
         controls.start({
           x: targetX,
           transition: {
-            duration: 6.5, // Suspenseful long stop
+            duration: 6.5, // Dramatic suspenseful stop
             ease: [0.23, 1, 0.32, 1], // Perfect casino deceleration curve
           }
         }).then(() => {
@@ -99,7 +98,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
       style={{ contain: 'paint layout' }}
     >
-      {/* Selection Center Indicator (Orange Lines) */}
+      {/* Selection Center Indicator (Gold Lines) */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />

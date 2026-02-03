@@ -22,7 +22,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
 import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3 } from 'lucide-react';
-import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -42,6 +41,7 @@ import {
   DialogDescription,
   DialogHeader,
 } from "@/components/ui/dialog";
+import Image from 'next/image';
 
 interface Employee {
   id: string;
@@ -134,36 +134,37 @@ export default function DisplayPage() {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
     processingLockRef.current = true;
 
-    const availablePool = employees.filter(e => e.status === 'available');
-    if (availablePool.length === 0) {
-      updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
-      processingLockRef.current = false;
-      return;
-    }
+    // SNAPPY RESPONSE: We pick the winner slightly AFTER starting the visual spin
+    // to ensure the "isSpinning" signal is received and rendered first.
+    setTimeout(() => {
+      const availablePool = employees.filter(e => e.status === 'available');
+      if (availablePool.length === 0) {
+        updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
+        processingLockRef.current = false;
+        return;
+      }
 
-    const whitelist = currentPrizeTier.eligibleEmployeeIds || [];
-    let eligiblePool = availablePool;
+      const whitelist = currentPrizeTier.eligibleEmployeeIds || [];
+      let eligiblePool = availablePool;
 
-    if (whitelist.length > 0) {
-      eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
-    }
+      if (whitelist.length > 0) {
+        eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
+      }
 
-    if (eligiblePool.length === 0) eligiblePool = availablePool;
+      if (eligiblePool.length === 0) eligiblePool = availablePool;
 
-    const randomIndex = Math.floor(Math.random() * eligiblePool.length);
-    const selectedWinnerId = eligiblePool[randomIndex].id;
+      const randomIndex = Math.floor(Math.random() * eligiblePool.length);
+      const selectedWinnerId = eligiblePool[randomIndex].id;
 
-    // IMMEDIATE: Set the winner id to end the spin on Display
-    updateDocumentNonBlocking(gameStateRef, { 
-      currentWinnerId: selectedWinnerId, 
-      lastUpdate: Date.now() 
-    });
+      updateDocumentNonBlocking(gameStateRef, { 
+        currentWinnerId: selectedWinnerId, 
+        lastUpdate: Date.now() 
+      });
+    }, 1000); // 1s dramatic start before winner is locked
   }, [employees, currentPrizeTier, gameStateRef]);
 
-  // REDUCED LATENCY: React immediately when isSpinning becomes true
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
-      // Pick winner instantly without delay
       handlePickWinner();
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handlePickWinner]);
