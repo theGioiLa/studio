@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CLOUD FIRESTORE SECURITY RULES
+     *
+     * CORE PHILOSOPHY:
+     * This ruleset implements a Public Read / Authenticated Write model for the MytelPay Lucky Draw application.
+     * The design prioritizes real-time synchronization for the game state and carousel, allowing all users 
+     * (including anonymous/public) to view the game, while restricting state-changing operations to 
+     * authenticated administrative users (VIPs).
+     *
+     * DATA STRUCTURE:
+     * - /employees/{employeeId}: Global registry of participants.
+     * - /gameState/{gameStateId}: Centralized document for game synchronization (spinning state, mode).
+     * - /winners/{winnerId}: Publicly accessible history of winners for the leaderboard.
+     *
+     * KEY SECURITY DECISIONS:
+     * - PUBLIC READ: All collections allow public 'get' and 'list' to support the public-facing carousel and leaderboard.
+     * - AUTHENTICATED WRITES: Writes are restricted to signed-in users.
+     * - RELATIONAL INTEGRITY: We enforce that document internal 'id' fields match their Firestore path IDs.
+     * - PROTOTYPING FLEXIBILITY: Schema validation is limited to relational integrity and ownership 
+     *   links to allow for rapid iteration on the data model.
+     *
+     * DENORMALIZATION FOR AUTHORIZATION:
+     * This ruleset assumes that if a user is authenticated (via password or anonymous as per IR), 
+     * they have the authority to manage the game flow. If specific "VIP-only" access is required 
+     * in the future, a 'role' or 'ownerId' should be denormalized onto the documents.
+     */
+
+    // --- Global Helper Functions ---
+
+    /**
+     * @description Checks if the request is from a signed-in user.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if a document exists and is not being deleted.
+     */
+    function exists(res) {
+      return res != null;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for the Employee collection. Publicly readable for the carousel, writable by authorized staff.
+     * @path /employees/{employeeId}
+     * @allow (get, list) if true;
+     * @allow (create) if isSignedIn() && request.resource.data.id == employeeId;
+     * @deny (update) if !isSignedIn();
+     * @principle Validates that the internal employee ID matches the document path.
+     */
+    match /employees/{employeeId} {
+      allow get, list: if true;
+      
+      // CRITICAL: Cannot implement owner-only writes. The 'Employee' entity is missing an 'ownerId' or 'authorId' field.
+      allow create: if isSignedIn() && request.resource.data.id == employeeId;
+      allow update: if isSignedIn() && exists(resource) && request.resource.data.id == resource.data.id;
+      allow delete: if isSignedIn() && exists(resource);
+      // TODO: Add strict owner validation once the schema is updated with an ownership field (e.g., adminId).
+    }
+
+    /**
+     * @description Rules for the GameState. Ensures real-time sync for the main display and remote controls.
+     * @path /gameState/{gameStateId}
+     * @allow (get, list) if true;
+     * @allow (update) if isSignedIn();
+     * @deny (delete) if !isSignedIn();
+     * @principle Protects the global game state from unauthorized modification.
+     */
+    match /gameState/{gameStateId} {
+      allow get, list: if true;
+      
+      // CRITICAL: Cannot implement owner-only writes. The 'GameState' entity is missing an 'ownerId' or 'authorId' field.
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && exists(resource);
+      allow delete: if isSignedIn() && exists(resource);
+      // TODO: Add strict owner validation once the schema is updated with an ownership field.
+    }
+
+    /**
+     * @description Rules for the Winners collection. Supports a public leaderboard with protected entry creation.
+     * @path /winners/{winnerId}
+     * @allow (get, list) if true;
+     * @allow (create) if isSignedIn() && request.resource.data.id == winnerId;
+     * @deny (create) if request.auth == null;
+     * @principle Enforces path-data consistency for winner records.
+     */
+    match /winners/{winnerId} {
+      allow get, list: if true;
+      
+      // CRITICAL: Cannot implement owner-only writes. The 'Winner' entity is missing an 'ownerId' or 'authorId' field.
+      allow create: if isSignedIn() && request.resource.data.id == winnerId;
+      allow update: if isSignedIn() && exists(resource) && request.resource.data.id == resource.data.id;
+      allow delete: if isSignedIn() && exists(resource);
+      // TODO: Add strict owner validation once the schema is updated with an ownership field.
+    }
+  }
+}

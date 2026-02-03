@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "Employee": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Employee",
+      "type": "object",
+      "description": "Represents an employee participating in the lucky draw.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Employee entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The employee's full name."
+        },
+        "title": {
+          "type": "string",
+          "description": "The employee's job title."
+        },
+        "department": {
+          "type": "string",
+          "description": "The employee's department."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL of the employee's image.",
+          "format": "uri"
+        },
+        "status": {
+          "type": "string",
+          "description": "The employee's status (available/won).",
+          "format": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "title",
+        "department",
+        "imageUrl",
+        "status"
+      ]
+    },
+    "GameState": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "GameState",
+      "type": "object",
+      "description": "Represents the current state of the lucky draw game.",
+      "properties": {
+        "isSpinning": {
+          "type": "boolean",
+          "description": "Indicates whether the carousel is currently spinning."
+        },
+        "triggerBy": {
+          "type": "string",
+          "description": "The name of the VIP who triggered the spin."
+        },
+        "currentWinnerId": {
+          "type": "string",
+          "description": "Reference to Employee. The ID of the currently selected winner."
+        },
+        "mode": {
+          "type": "string",
+          "description": "The game mode (demo/live)."
+        }
+      },
+      "required": [
+        "isSpinning",
+        "triggerBy",
+        "currentWinnerId",
+        "mode"
+      ]
+    },
+    "Winner": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Winner",
+      "type": "object",
+      "description": "Represents a winner selected in the lucky draw.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Winner entity."
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Reference to Employee. The ID of the winning employee. (Relationship: Employee 1:N Winner)"
+        },
+        "prizeRank": {
+          "type": "number",
+          "description": "The rank of the prize won by the employee."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp when the winner was selected.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "prizeRank",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "employees/{employeeId}",
+        "definition": {
+          "entityName": "Employee",
+          "schema": {
+            "$ref": "#/backend/entities/Employee"
+          },
+          "description": "Stores employee data, including status for winner selection. The `employeeId` is used as the document ID.",
+          "params": [
+            {
+              "name": "employeeId",
+              "description": "The unique identifier of the employee."
+            }
+          ]
+        }
+      },
+      {
+        "path": "gameState/{gameStateId}",
+        "definition": {
+          "entityName": "GameState",
+          "schema": {
+            "$ref": "#/backend/entities/GameState"
+          },
+          "description": "Stores the current state of the lucky draw game. A single document with a fixed ID (e.g., 'current') is used.",
+          "params": [
+            {
+              "name": "gameStateId",
+              "description": "The ID for identifying the game state."
+            }
+          ]
+        }
+      },
+      {
+        "path": "winners/{winnerId}",
+        "definition": {
+          "entityName": "Winner",
+          "schema": {
+            "$ref": "#/backend/entities/Winner"
+          },
+          "description": "Stores the history of winners, with each document representing a winning event. The `winnerId` is used as the document ID.",
+          "params": [
+            {
+              "name": "winnerId",
+              "description": "The unique identifier of the winner."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support the MytelPay Lucky Draw application, focusing on real-time synchronization, uniqueness of winners, and a clear separation of concerns between the main display and VIP remote control. The structure prioritizes Authorization Independence to ensure secure and atomic operations.\n\n*   `employees`: Stores employee data. The `status` field enables filtering for available employees during winner selection, ensuring no employee wins twice.\n*   `gameState`: Stores the current game state, facilitating real-time updates to the carousel spinning state. This allows the main display and VIP remote to stay synchronized.\n*   `winners`: Stores the history of winners, enabling the dynamic leaderboard. Includes `employeeId` to reference the winning employee.\n\n**Authorization Independence:**\nAuthorization independence is achieved because no security rules rely on reading data from other documents. All authorization logic can be implemented based on `request.auth.uid` and the data within each document. For example, there are no complex rules that require checking a user's role in a parent document to grant access to a subcollection.\n\n**QAPs (Rules are not Filters):**\n*   The segregation of `employees`, `gameState`, and `winners` into separate collections simplifies security rules. Each collection has its own security posture. Also, there is no attempt to implement authorization as a filter.\n*   The structure facilitates secure `list` operations. For example, listing available employees doesn't require complex filtering in rules. The `status` field in the `employees` collection allows direct querying of available employees.\n\nThis structure ensures that security rules are simple, robust, and easily debuggable."
+  }
+}
