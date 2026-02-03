@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Coins, CheckCircle2 } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Coins, CheckCircle2, Users } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
 import { employees as rawEmployees } from './employees';
@@ -100,6 +100,8 @@ export default function DisplayPage() {
   const { data: winners } = useCollection(winnersQuery);
 
   const totalWinnersCount = winners?.length || 0;
+  const totalParticipantsCount = employees?.length || 0;
+  const availableCount = employees?.filter(e => e.status === 'available').length || 0;
   
   const totalAwardCapacity = useMemo(() => {
     if (!prizes) return 0;
@@ -268,7 +270,6 @@ export default function DisplayPage() {
 
       if (winnerId) {
         // ONLY update currentWinnerId in gameState. 
-        // Hall of Fame and Status update will happen when dialog closes.
         updateDocumentNonBlocking(gameStateRef, { 
           isSpinning: false, 
           currentWinnerId: winnerId, 
@@ -416,10 +417,29 @@ export default function DisplayPage() {
                 )}
                </div>
              )}
+
+             <div className="mt-6 flex flex-col items-center gap-2">
+               <div className="flex items-center gap-3 px-4 py-2 bg-white/5 border border-white/10 rounded-full">
+                 <Users className="w-3 h-3 text-primary" />
+                 <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                   Opportunity Pool: <span className="text-primary">{availableCount}</span> / {totalParticipantsCount} Members
+                 </span>
+               </div>
+             </div>
           </div>
         </section>
         <aside className="w-[380px] border-l border-white/5 bg-black/60 backdrop-blur-3xl flex flex-col">
-          <div className="p-6 border-b border-white/5 bg-black/40"><h2 className="text-xl font-black italic uppercase text-gold flex items-center gap-3"><Trophy className="w-6 h-6 text-secondary" />Hall of Fame</h2></div>
+          <div className="p-6 border-b border-white/5 bg-black/40">
+            <div className="flex items-center justify-between w-full">
+              <h2 className="text-xl font-black italic uppercase text-gold flex items-center gap-3">
+                <Trophy className="w-6 h-6 text-secondary" />
+                Hall of Fame
+              </h2>
+              <div className="px-3 py-1 bg-secondary/20 border border-secondary/30 rounded-lg">
+                <span className="text-[10px] font-black text-secondary">{totalWinnersCount} / {totalParticipantsCount}</span>
+              </div>
+            </div>
+          </div>
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar"><SidebarWinners winners={winners || []} /></div>
         </aside>
       </main>
