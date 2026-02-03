@@ -19,6 +19,12 @@ service cloud.firestore {
       allow write: if isSignedIn();
     }
 
+    // Prize tiers
+    match /prizes/{prizeId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
     // Real-time game state synchronization
     match /gameState/{gameStateId} {
       allow read: if true;
