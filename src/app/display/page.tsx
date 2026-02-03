@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState, useMemo } from 'react';
 import { 
   useFirestore, 
   useDoc, 
@@ -56,6 +56,12 @@ export default function DisplayPage() {
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
+
+  // Stability for carousel: include available employees + current winner
+  const carouselEmployees = useMemo(() => {
+    if (!employees) return [];
+    return employees.filter(e => e.status === 'available' || e.id === gameState?.currentWinnerId);
+  }, [employees, gameState?.currentWinnerId]);
 
   // Seed data logic
   useEffect(() => {
@@ -147,9 +153,11 @@ export default function DisplayPage() {
         const winnerData = employees.find(e => e.id === result.winnerId);
         if (!winnerData) return;
 
+        // Update employee status
         const winnerRef = doc(db, 'employees', result.winnerId);
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
 
+        // Record in winner history
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -161,6 +169,7 @@ export default function DisplayPage() {
           prizeRank: 'Employee Award 2025'
         }, { merge: true });
 
+        // Update global game state to signal everyone to stop and show this winner
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
           currentWinnerId: result.winnerId,
@@ -179,7 +188,7 @@ export default function DisplayPage() {
     }
   }, [employees, db, gameStateRef, toast, user]);
 
-  // Monitor spinning state to trigger winner processing
+  // Monitor spinning state to trigger winner processing after 5 seconds
   useEffect(() => {
     if (gameState?.isSpinning) {
       const timer = setTimeout(() => {
@@ -254,7 +263,7 @@ export default function DisplayPage() {
           
           <div className="w-full max-w-6xl">
             <SlotMachine 
-              employees={employees?.filter(e => e.status === 'available') || []} 
+              employees={carouselEmployees} 
               isSpinning={gameState.isSpinning} 
               winnerId={gameState.currentWinnerId}
             />
