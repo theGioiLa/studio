@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { RefreshCcw, AlertTriangle, Trophy, Home, X, CheckCircle2 } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
+import { employees as rawEmployees } from './employees';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -116,42 +117,23 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
-  // Auto-seed mock data if empty
+  // Seed data from employees.js if empty
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
       
-      const mockEmployees = [
-        { name: "Alice Nguyen", title: "Senior Developer", department: "IT", imageUrl: "https://picsum.photos/seed/1/400/500" },
-        { name: "Bob Smith", title: "HR Manager", department: "HR", imageUrl: "https://picsum.photos/seed/2/400/500" },
-        { name: "Charlie Lam", title: "Marketing Lead", department: "Marketing", imageUrl: "https://picsum.photos/seed/3/400/500" },
-        { name: "Diana Prince", title: "Product Owner", department: "Product", imageUrl: "https://picsum.photos/seed/4/400/500" },
-        { name: "Evan Wright", title: "Support Specialist", department: "Customer Care", imageUrl: "https://picsum.photos/seed/5/400/500" },
-        { name: "Fiona Chen", title: "UI/UX Designer", department: "Design", imageUrl: "https://picsum.photos/seed/6/400/500" },
-        { name: "George Kim", title: "Backend Engineer", department: "IT", imageUrl: "https://picsum.photos/seed/7/400/500" },
-        { name: "Hannah Abbott", title: "Content Writer", department: "Marketing", imageUrl: "https://picsum.photos/seed/8/400/500" },
-        { name: "Ivan Rossi", title: "Sales Executive", department: "Sales", imageUrl: "https://picsum.photos/seed/9/400/500" },
-        { name: "Julia Roberts", title: "Data Analyst", department: "Operations", imageUrl: "https://picsum.photos/seed/10/400/500" },
-        { name: "Kevin Hart", title: "Comms Director", department: "Communications", imageUrl: "https://picsum.photos/seed/11/400/500" },
-        { name: "Laura Palmer", title: "Legal Counsel", department: "Legal", imageUrl: "https://picsum.photos/seed/12/400/500" },
-        { name: "Michael Scott", title: "Regional Manager", department: "Sales", imageUrl: "https://picsum.photos/seed/13/400/500" },
-        { name: "Pam Beesly", title: "Office Administrator", department: "Admin", imageUrl: "https://picsum.photos/seed/14/400/500" },
-        { name: "Jim Halpert", title: "Account Manager", department: "Sales", imageUrl: "https://picsum.photos/seed/15/400/500" },
-        { name: "Dwight Schrute", title: "Assistant Regional Manager", department: "Sales", imageUrl: "https://picsum.photos/seed/16/400/500" },
-        { name: "Angela Martin", title: "Head of Accounting", department: "Finance", imageUrl: "https://picsum.photos/seed/17/400/500" },
-        { name: "Oscar Martinez", title: "Accountant", department: "Finance", imageUrl: "https://picsum.photos/seed/18/400/500" },
-        { name: "Kevin Malone", title: "Accountant", department: "Finance", imageUrl: "https://picsum.photos/seed/19/400/500" },
-        { name: "Stanley Hudson", title: "Sales Rep", department: "Sales", imageUrl: "https://picsum.photos/seed/20/400/500" },
-      ];
-
-      for (const emp of mockEmployees) {
-        const newEmpRef = doc(employeesRef);
-        setDocumentNonBlocking(newEmpRef, { 
-          ...emp, 
-          id: newEmpRef.id, 
-          status: 'available' 
-        }, { merge: true });
-      }
+      rawEmployees.forEach((emp, index) => {
+        const docId = emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '') || `emp-${index}`;
+        const employeeData: Employee = {
+          id: docId,
+          name: emp.name,
+          title: emp.position || 'Employee',
+          department: emp.department || 'MytelPay',
+          imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
+          status: 'available'
+        };
+        setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
+      });
       
       setDocumentNonBlocking(gameStateRef, {
         isSpinning: false,
@@ -165,7 +147,7 @@ export default function DisplayPage() {
     }
 
     checkAndSeed();
-  }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
+  }, [user, employees, isLoadingEmployees, db, gameStateRef]);
 
   // Lock participants when spin starts
   useEffect(() => {
@@ -192,7 +174,7 @@ export default function DisplayPage() {
     const winnersSnap = await getDocs(collection(db, 'winners'));
     winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
     
-    // Reset employees
+    // Reset employees status
     employees?.forEach(employee => {
       if (employee.status !== 'available') {
         updateDocumentNonBlocking(doc(db, 'employees', employee.id), { status: 'available' });
@@ -221,7 +203,6 @@ export default function DisplayPage() {
   }, [employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    // Mutex check to prevent double winners per spin
     if (isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) {
       return;
     }
@@ -245,7 +226,6 @@ export default function DisplayPage() {
             return;
         }
         
-        // Add to history
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -257,11 +237,9 @@ export default function DisplayPage() {
           prizeRank: winnersCountRef.current + 1
         }, { merge: true });
 
-        // Update employee status
         const winnerRef = doc(db, 'employees', result.winnerId);
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
 
-        // Stop spin and set winner
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
           currentWinnerId: result.winnerId,
@@ -277,7 +255,6 @@ export default function DisplayPage() {
     }
   }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate]);
 
-  // Stable selection timer
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
       const timer = setTimeout(() => {

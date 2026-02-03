@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, Suspense, useMemo, useState } from 'react';
+import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { 
   useFirestore, 
@@ -19,14 +19,16 @@ import Image from 'next/image';
 import { Trophy, RefreshCw, ArrowLeft, Lock, Key, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { employees as rawEmployees } from '../display/employees';
 
-// Authorized VIP List
-const AUTHORIZED_VIPS = [
-  { id: 'admin123', name: 'General Manager', role: 'admin' },
-  { id: 'vip001', name: 'Chief Guest', role: 'vip' },
-  { id: 'vip002', name: 'Special Guest', role: 'vip' },
-  { id: 'vip003', name: 'Partner Guest', role: 'vip' },
-];
+// Dynamically generate authorized VIP list from employees data
+const AUTHORIZED_VIPS = rawEmployees
+  .filter(e => e.role !== 'Normal')
+  .map(e => ({
+    id: e.id || e.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    name: e.name,
+    role: e.role.toLowerCase().includes('vvip') ? 'admin' : 'vip'
+  }));
 
 const GLOBAL_WINNER_LIMIT = 15;
 const VIP_SPIN_LIMIT = 2;
@@ -78,7 +80,7 @@ function RemoteContent() {
       showResult: false,
       currentWinnerId: '',
       triggerBy: '',
-      lastVipConnection: Date.now()
+      lastUpdate: Date.now()
     });
   }, [loggedInVip, gameStateRef, user]);
 
@@ -93,29 +95,36 @@ function RemoteContent() {
     }
   };
 
-  const handleSpin = () => {
-    if (gameState?.isSpinning || !user || !loggedInVip || isSpinDisabled) return;
-    
-    if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-      navigator.vibrate(200);
-    }
+  const spinningRef = useRef(false);
 
-    // Update global state
+  const handleSpin = () => {
+    if (spinningRef.current) return;
+    spinningRef.current = true;
+  
+    if (gameState?.isSpinning || !user || !loggedInVip || isSpinDisabled) {
+      spinningRef.current = false;
+      return;
+    }
+  
+    navigator.vibrate?.(200);
+  
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
       showResult: false,
       triggerBy: loggedInVip.name,
       lastUpdate: Date.now(),
-      currentWinnerId: ''
+      currentWinnerId: '',
     });
-
-    // Track usage for non-admins
+  
     if (loggedInVip.role !== 'admin' && vipUsageRef) {
-      setDocumentNonBlocking(vipUsageRef, {
-        id: loggedInVip.id,
-        spinCount: currentVipSpins + 1
-      }, { merge: true });
+      setDocumentNonBlocking(
+        vipUsageRef,
+        { spinCount: currentVipSpins + 1 },
+        { merge: true }
+      );
     }
+
+    spinningRef.current = false;
   };
 
   const isCurrentlyBusy = gameState?.isSpinning || (gameState?.currentWinnerId && !gameState?.showResult);
