@@ -66,10 +66,15 @@ function RemoteContent() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, gameState?.showResult, employees]);
 
+  // When a VIP logs in, reset the "stage" to idle to prevent accidental auto-spins
   useEffect(() => {
     if (!user || !loggedInVip) return;
     updateDocumentNonBlocking(gameStateRef, {
       activeVip: loggedInVip.name,
+      isSpinning: false,
+      showResult: false,
+      currentWinnerId: '',
+      triggerBy: '',
       lastVipConnection: Date.now()
     });
   }, [loggedInVip, gameStateRef, user]);
@@ -167,7 +172,7 @@ function RemoteContent() {
         </Link>
       </div>
 
-      <div className="text-center w-full py-8 mt-12">
+      <div className="text-center w-full py-8 mt-12 flex flex-col items-center">
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
             <span className="text-primary font-black uppercase tracking-widest text-[10px]">
@@ -256,14 +261,14 @@ function RemoteContent() {
         </AnimatePresence>
       </div>
 
-      <div className="w-full max-w-md mt-8">
-        <div className="flex items-center gap-3 mb-4 opacity-50">
+      <div className="w-full max-w-md mt-8 flex flex-col items-center">
+        <div className="flex items-center gap-3 mb-4 opacity-50 w-full">
           <Trophy className="w-4 h-4 text-primary" />
           <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-white">Recent Award Winners</h3>
           <div className="h-px flex-1 bg-white/10" />
         </div>
         
-        <div className="space-y-3">
+        <div className="space-y-3 w-full">
           {recentWinners && recentWinners.length > 0 ? (
             recentWinners.map((winner) => (
               <motion.div 
