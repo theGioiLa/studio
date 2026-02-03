@@ -79,25 +79,7 @@ export default function DisplayPage() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
-  // Lock participants when spin starts to prevent index shifting
-  useEffect(() => {
-    if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
-      const participants = employees.filter(e => e.status === 'available');
-      setSpinParticipants(participants);
-    } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
-      setSpinParticipants([]);
-    }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, spinParticipants.length]);
-
-  const displayEmployees = useMemo(() => {
-    if (gameState?.isSpinning) return spinParticipants;
-    if (gameState?.currentWinnerId && employees) {
-      // Keep winner in the list so the carousel doesn't glitch while stopping
-      return spinParticipants.length > 0 ? spinParticipants : employees.filter(e => e.status === 'available' || e.id === gameState.currentWinnerId);
-    }
-    return employees?.filter(e => e.status === 'available') || [];
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, spinParticipants, employees]);
-
+  // Handle seeding of initial data
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
@@ -132,12 +114,28 @@ export default function DisplayPage() {
         triggerBy: '',
         currentWinnerId: '',
         mode: 'live',
-        lastUpdate: Date.now()
+        lastUpdate: Date.now(),
+        activeVip: ''
       }, { merge: true });
     }
 
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
+
+  // Lock participants when spin starts to prevent carousel glitches
+  useEffect(() => {
+    if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
+      const participants = employees.filter(e => e.status === 'available');
+      setSpinParticipants(participants);
+    } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
+      setSpinParticipants([]);
+    }
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, spinParticipants.length]);
+
+  const carouselEmployees = useMemo(() => {
+    if (spinParticipants.length > 0) return spinParticipants;
+    return employees?.filter(e => e.status === 'available') || [];
+  }, [spinParticipants, employees]);
 
   const handleReset = useCallback(() => {
     if (!user) return;
@@ -155,17 +153,17 @@ export default function DisplayPage() {
       showResult: false,
       triggerBy: '',
       currentWinnerId: '',
-      activeVip: '',
       lastUpdate: Date.now()
     });
     setSpinParticipants([]);
     setShowWinnerDialog(false);
     setTimeout(() => setIsResetting(false), 1000);
-    toast({ title: "Reset Successful", description: "Hall of Fame has been cleared." });
+    toast({ title: "Reset Successful", description: "Session has been cleared." });
   }, [winners, employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (!employees || !user) return;
+    if (!employees || !user || !gameState?.isSpinning) return;
+    
     try {
       const result = await selectWinner({ employees });
       if (result.winnerId) {
@@ -184,25 +182,25 @@ export default function DisplayPage() {
           prizeRank: 'Excellence Award 2025'
         }, { merge: true });
 
-        // Update employee status
+        // Update employee status to prevent winning again
         const winnerRef = doc(db, 'employees', result.winnerId);
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
 
-        // Stop spinning but DON'T show result yet
+        // Signal carousel to decelerate to this winner
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
-          showResult: false,
           currentWinnerId: result.winnerId,
           lastUpdate: Date.now()
         });
       } else {
-        updateDocumentNonBlocking(gameStateRef, { isSpinning: false, showResult: false });
+        updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       }
     } catch (error) {
-      updateDocumentNonBlocking(gameStateRef, { isSpinning: false, showResult: false });
+      updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
     }
-  }, [employees, db, gameStateRef, user]);
+  }, [employees, db, gameStateRef, user, gameState?.isSpinning]);
 
+  // Automated trigger to stop spin after 5 seconds
   useEffect(() => {
     if (gameState?.isSpinning) {
       const timer = setTimeout(() => {
@@ -215,7 +213,7 @@ export default function DisplayPage() {
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId) {
       setShowWinnerDialog(true);
-      // Synchronize with remote by showing result globally
+      // Synchronize with remote only AFTER carousel stops
       updateDocumentNonBlocking(gameStateRef, {
         showResult: true,
         lastUpdate: Date.now()
@@ -225,7 +223,7 @@ export default function DisplayPage() {
 
   const closeWinnerDialog = () => {
     setShowWinnerDialog(false);
-    // Prepare for next spin by clearing current winner display state
+    setSpinParticipants([]); // Clear locked list for next round
     updateDocumentNonBlocking(gameStateRef, {
       currentWinnerId: '',
       showResult: false,
@@ -281,7 +279,7 @@ export default function DisplayPage() {
                   Confirm Reset
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-muted-foreground">
-                  This will clear all winners and reset the lucky draw.
+                  This will clear all winners and reset the session.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -309,7 +307,7 @@ export default function DisplayPage() {
           
           <div className="w-full max-w-6xl">
             <SlotMachine 
-              employees={displayEmployees} 
+              employees={carouselEmployees} 
               isSpinning={gameState.isSpinning} 
               winnerId={gameState.currentWinnerId}
               onFinish={handleSpinFinish}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
@@ -22,14 +23,18 @@ interface SlotMachineProps {
 export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotMachineProps) {
   const [scrollX, setScrollX] = useState(0);
   const [randomOffset, setRandomOffset] = useState(0);
+  const [finishedForId, setFinishedForId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const itemWidth = 320; 
   
+  // Create a long repeated list for continuous spinning effect
   const repeatedEmployees = [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees];
   
   useEffect(() => {
     if (isSpinning) {
+      // Add a slight random jitter within the card for a natural stop position
       setRandomOffset((Math.random() - 0.5) * 80);
+      setFinishedForId(null);
     }
   }, [isSpinning]);
 
@@ -42,6 +47,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       if (totalSetWidth === 0) return;
 
       if (isSpinning) {
+        // High speed continuous spin
         currentX -= 70; 
         if (currentX < -(totalSetWidth * 4)) {
           currentX += totalSetWidth;
@@ -51,17 +57,22 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       } else if (winnerId) {
         const winnerIndex = employees.findIndex(e => e.id === winnerId);
         if (winnerIndex !== -1) {
+          // Calculate exact target position (centering the card)
           const targetX = -( (employees.length * 3 + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
+          
+          // Smooth deceleration
           const diff = targetX - currentX;
-          if (diff > 0) currentX -= totalSetWidth;
-
           if (Math.abs(diff) > 0.5) {
-            currentX += (targetX - currentX) * 0.05; 
+            currentX += diff * 0.05; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
           } else {
             setScrollX(targetX);
-            if (onFinish) onFinish();
+            // Trigger finish callback only once per winnerId
+            if (onFinish && finishedForId !== winnerId) {
+              setFinishedForId(winnerId);
+              onFinish();
+            }
           }
         }
       }
@@ -69,14 +80,16 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
     animationFrame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrame);
-  }, [isSpinning, winnerId, employees, itemWidth, scrollX, randomOffset, onFinish]);
+  }, [isSpinning, winnerId, employees, itemWidth, scrollX, randomOffset, onFinish, finishedForId]);
 
   return (
     <div className="relative w-full h-[550px] overflow-hidden">
+      {/* Selection Center Indicator */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[340px] -translate-x-1/2 z-10 pointer-events-none">
         <div className="absolute inset-0 border-x-4 border-secondary/30 bg-primary/10 shadow-[inset_0_0_150px_rgba(237,0,140,0.2)]" />
       </div>
 
+      {/* Decorative Pointers */}
       <div className="absolute left-1/2 top-0 bottom-0 w-1 z-20 -translate-x-1/2 pointer-events-none">
         <div className="absolute inset-0 w-full bg-gradient-to-b from-transparent via-secondary/60 to-transparent shadow-[0_0_30px_rgba(247,148,29,0.5)] animate-pulse" />
         
@@ -146,6 +159,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         ))}
       </div>
 
+      {/* Side Fade Gradients */}
       <div className="absolute inset-y-0 left-0 w-48 bg-gradient-to-r from-background to-transparent z-10 pointer-events-none" />
       <div className="absolute inset-y-0 right-0 w-48 bg-gradient-to-l from-background to-transparent z-10 pointer-events-none" />
     </div>
