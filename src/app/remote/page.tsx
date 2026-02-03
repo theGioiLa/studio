@@ -17,7 +17,7 @@ import {
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, ShieldCheck, Settings, Crown } from 'lucide-react';
+import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, ShieldCheck, Settings, Crown, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -68,12 +68,9 @@ function RemoteContent() {
   
   const hasUnlimitedSpins = loggedInVip?.role === 'Super Admin' || loggedInVip?.role === 'VVIP';
   const isVipLimitReached = !hasUnlimitedSpins && currentVipSpins >= VIP_SPIN_LIMIT;
-  const isSpinDisabled = isGalaComplete || isVipLimitReached || gameState?.isSpinning;
-
-  const winnerInfo = useMemo(() => {
-    if (!gameState?.currentWinnerId || !gameState?.showResult || !employees) return null;
-    return employees.find(e => (e as any).id === gameState.currentWinnerId);
-  }, [gameState?.currentWinnerId, gameState?.showResult, employees]);
+  
+  // Critical: Disable spin if result is showing on main screen
+  const isSpinDisabled = isGalaComplete || isVipLimitReached || gameState?.isSpinning || gameState?.showResult;
 
   useEffect(() => {
     if (!user || !loggedInVip) return;
@@ -104,10 +101,8 @@ function RemoteContent() {
   const handleSpin = () => {
     if (!user || !loggedInVip || isSpinDisabled) return;
     
-    // Immediate haptic and local feedback
     navigator.vibrate?.(200);
   
-    // Fire and forget update for maximum speed
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
       showResult: false,
@@ -193,17 +188,13 @@ function RemoteContent() {
               <div className="w-48 h-48 rounded-full border-8 border-primary/20 border-t-primary animate-spin mb-8 shadow-glow" />
               <div className="text-primary text-4xl font-black italic uppercase animate-pulse">Spinning...</div>
             </motion.div>
-          ) : winnerInfo ? (
-            <motion.div key="winner" className="w-full bg-card/40 border border-primary/30 rounded-[2rem] p-8 backdrop-blur-3xl flex flex-col items-center shadow-glow">
-              <Trophy className="w-12 h-12 text-secondary mb-4" />
-              <div className="relative w-40 h-40 rounded-3xl overflow-hidden border-4 border-primary/50 mb-6 shadow-xl">
-                <Image src={(winnerInfo as any).imageUrl} alt={(winnerInfo as any).name} fill className="object-cover" />
+          ) : gameState?.showResult ? (
+            <motion.div key="showing-result" className="text-center">
+              <div className="w-20 h-20 bg-secondary/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Clock className="w-10 h-10 text-secondary animate-pulse" />
               </div>
-              <h2 className="text-2xl font-black text-white italic uppercase text-center mb-1">{(winnerInfo as any).name}</h2>
-              <p className="text-muted-foreground text-xs font-bold uppercase mb-8">{(winnerInfo as any).title}</p>
-              <Button onClick={handleSpin} disabled={isSpinDisabled} className="w-full h-14 bg-primary glow-pink font-black italic uppercase tracking-widest">
-                Start Next Spin
-              </Button>
+              <h2 className="text-xl font-black text-white italic uppercase mb-2">Winner Revealed</h2>
+              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest">Awaiting Celebration Finish</p>
             </motion.div>
           ) : (
             <motion.button
@@ -230,4 +221,3 @@ export default function RemotePage() {
     </Suspense>
   );
 }
-

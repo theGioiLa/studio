@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, X, CheckCircle2, Trophy, Coins } from 'lucide-react';
+import { RefreshCcw, Home, X, CheckCircle2, Trophy, Coins, Clock } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
 import { employees as rawEmployees } from './employees';
@@ -74,9 +74,9 @@ export default function DisplayPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
+  const [countdown, setCountdown] = useState(5);
   
   const isProcessingRef = useRef(false);
-  const lastProcessedSpinRef = useRef<number | null>(null);
   const hasResetStaleState = useRef(false);
   const employeesRefInternal = useRef<Employee[]>([]);
 
@@ -121,6 +121,17 @@ export default function DisplayPage() {
       employeesRefInternal.current = employees;
     }
   }, [employees]);
+
+  // Handle countdown logic
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (showWinnerDialog && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [showWinnerDialog, countdown]);
 
   // Handle stale spinning state on mount
   useEffect(() => {
@@ -216,7 +227,6 @@ export default function DisplayPage() {
       setSpinParticipants([]);
       setShowWinnerDialog(false);
       isProcessingRef.current = false;
-      lastProcessedSpinRef.current = null;
       toast({ title: "Session Reset", description: "Awards history cleared." });
     } catch (err) {
       toast({ variant: "destructive", title: "Reset Failed" });
@@ -226,10 +236,13 @@ export default function DisplayPage() {
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
+    // Critical: Multi-layered safety check to prevent double winners
     if (!user || isProcessingRef.current) return;
-    if (gameState?.currentWinnerId) return; 
+    if (gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
+      if (gameState?.isSpinning) updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+      return;
+    }
     
-    // Safety check: ensure we are actually in spinning mode
     if (!gameState?.isSpinning) return;
 
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
@@ -240,10 +253,8 @@ export default function DisplayPage() {
     }
     
     isProcessingRef.current = true;
-    lastProcessedSpinRef.current = gameState?.lastUpdate || null;
 
     try {
-      // AI Selection with a strict timeout to avoid infinite spins
       const aiPromise = selectWinner({ employees: participants });
       const timeoutPromise = new Promise<{winnerId?: string}>((resolve) => setTimeout(() => resolve({}), 5000));
       
@@ -251,7 +262,6 @@ export default function DisplayPage() {
       
       let winnerId = result.winnerId;
       if (!winnerId) {
-        // Fallback to pure random if AI takes too long
         const randomIndex = Math.floor(Math.random() * participants.length);
         winnerId = participants[randomIndex].id;
       }
@@ -267,6 +277,7 @@ export default function DisplayPage() {
           chibiImageUrl: winnerData.chibiImageUrl,
           aiRole: winnerData.aiRole,
           title: winnerData.title,
+          department: winnerData.department,
           timestamp: Date.now(),
           prizeId: currentPrizeTier?.id || 'unknown',
           prizeName: currentPrizeTier?.name || 'Gala Award',
@@ -282,19 +293,17 @@ export default function DisplayPage() {
       }
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      isProcessingRef.current = false;
+    } finally {
+      // We don't reset isProcessingRef until the dialog is closed to prevent overlapping spins
     }
-  }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier]);
+  }, [db, gameStateRef, user, spinParticipants, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, totalWinnersCount, totalAwardCapacity]);
 
-  // Timing logic for the spin process
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
-      // Short dramatic delay before determining winner (3-4 seconds)
       const processTimer = setTimeout(() => {
         handleProcessWinner();
       }, 4000);
 
-      // Hard safety cap: 15 seconds max spinning
       const safetyTimer = setTimeout(() => {
         if (isProcessingRef.current && !gameState?.currentWinnerId) {
           updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
@@ -307,16 +316,19 @@ export default function DisplayPage() {
         clearTimeout(safetyTimer);
       };
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner, gameStateRef]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner]);
 
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && !showWinnerDialog) {
+      setCountdown(5);
       setShowWinnerDialog(true);
       updateDocumentNonBlocking(gameStateRef, { showResult: true, lastUpdate: Date.now() });
     }
   }, [gameState?.currentWinnerId, gameStateRef, showWinnerDialog]);
 
   const closeWinnerDialog = () => {
+    if (countdown > 0) return;
+    
     setShowWinnerDialog(false);
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: '', 
@@ -326,12 +338,11 @@ export default function DisplayPage() {
     });
     setSpinParticipants([]);
     isProcessingRef.current = false;
-    lastProcessedSpinRef.current = null;
   };
 
   const currentWinnerHistory = useMemo(() => {
     if (!winners || !gameState?.currentWinnerId) return null;
-    return winners.find(w => w.employeeId === gameState.currentWinnerId);
+    return winners.find(w => (w as any).employeeId === gameState.currentWinnerId);
   }, [winners, gameState?.currentWinnerId]);
 
   if (!gameState) return <div className="h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing...</div>;
@@ -410,14 +421,13 @@ export default function DisplayPage() {
         <div className="flex-1 overflow-hidden whitespace-nowrap"><div className="inline-block animate-marquee">TOGETHER! • MYTELPAY GALA NIGHT 2025 • CELEBRATING SUCCESS • PAY IT YOUR WAY • </div></div>
       </footer>
 
-      <Dialog open={showWinnerDialog} onOpenChange={setShowWinnerDialog}>
+      <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem]">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
             <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
             <DialogDescription className="text-white/60 text-center font-bold">A new winner has been selected from the awards pool.</DialogDescription>
           </DialogHeader>
           <div className="relative p-10 flex flex-col items-center text-center">
-            <div className="absolute top-6 right-6 z-50"><Button variant="ghost" size="icon" onClick={closeWinnerDialog} className="text-white/40 hover:text-white rounded-full"><X className="w-6 h-6" /></Button></div>
             <div className="mb-4 flex flex-col items-center">
                <Trophy className="w-16 h-16 text-secondary mb-2 drop-shadow-[0_0_20px_rgba(255,215,0,0.6)] animate-bounce" />
                <h2 className="text-4xl font-black italic uppercase text-white mb-1">CONGRATULATIONS!</h2>
@@ -432,14 +442,29 @@ export default function DisplayPage() {
             </div>
             <div className="flex flex-col items-center">
                 <div className="relative w-56 h-56 rounded-[2.5rem] overflow-hidden border-8 border-primary/50 shadow-2xl mb-6">
-                  {winners && winners[0] && (
-                    <Image src={winners[0].chibiImageUrl || winners[0].imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
+                  {currentWinnerHistory && (
+                    <Image src={currentWinnerHistory.chibiImageUrl || currentWinnerHistory.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
                   )}
                 </div>
-                <h2 className="text-4xl font-black text-gold uppercase italic mb-1">{winners && winners[0]?.name}</h2>
-                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{winners && winners[0]?.department} • {winners && winners[0]?.title}</p>
+                <h2 className="text-4xl font-black text-gold uppercase italic mb-1">{currentWinnerHistory?.name}</h2>
+                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{currentWinnerHistory?.department} • {currentWinnerHistory?.title}</p>
             </div>
-            <div className="mt-10 w-full"><Button onClick={closeWinnerDialog} className="w-full h-16 text-xl font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl">Continue Celebration</Button></div>
+            <div className="mt-10 w-full">
+              <Button 
+                onClick={closeWinnerDialog} 
+                disabled={countdown > 0}
+                className="w-full h-16 text-xl font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl flex items-center justify-center gap-3 disabled:opacity-70"
+              >
+                {countdown > 0 ? (
+                  <>
+                    <Clock className="w-6 h-6 animate-spin" />
+                    Wait {countdown}s
+                  </>
+                ) : (
+                  "Continue Celebration"
+                )}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -454,4 +479,3 @@ export default function DisplayPage() {
     </div>
   );
 }
-
