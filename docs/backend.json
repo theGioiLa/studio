@@ -58,6 +58,36 @@
         "role"
       ]
     },
+    "Prize": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Prize",
+      "type": "object",
+      "description": "Represents a prize tier in the lucky draw.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Emoji or icon name representing the prize."
+        },
+        "valueMMK": {
+          "type": "number",
+          "description": "The monetary value in MMK."
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "rank": {
+          "type": "number",
+          "description": "Priority order (1 for 1st prize, etc.)"
+        }
+      },
+      "required": ["id", "name", "valueMMK", "quantity", "rank"]
+    },
     "GameState": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "GameState",
@@ -83,6 +113,12 @@
         "mode": {
           "type": "string",
           "description": "The game mode (demo/live)."
+        },
+        "activeVip": {
+          "type": "string"
+        },
+        "lastUpdate": {
+          "type": "number"
         }
       },
       "required": [
@@ -105,22 +141,24 @@
         },
         "employeeId": {
           "type": "string",
-          "description": "Reference to Employee. The ID of the winning employee. (Relationship: Employee 1:N Winner)"
+          "description": "Reference to Employee. The ID of the winning employee."
         },
-        "prizeRank": {
-          "type": "number",
-          "description": "The rank of the prize won by the employee."
+        "prizeId": {
+          "type": "string"
+        },
+        "prizeName": {
+          "type": "string"
+        },
+        "prizeValue": {
+          "type": "number"
         },
         "timestamp": {
-          "type": "string",
-          "description": "The timestamp when the winner was selected.",
-          "format": "date-time"
+          "type": "number"
         }
       },
       "required": [
         "id",
         "employeeId",
-        "prizeRank",
         "timestamp"
       ]
     },
@@ -160,13 +198,17 @@
           "schema": {
             "$ref": "#/backend/entities/Employee"
           },
-          "description": "Stores employee data.",
-          "params": [
-            {
-              "name": "employeeId",
-              "description": "The unique identifier of the employee."
-            }
-          ]
+          "description": "Stores employee data."
+        }
+      },
+      {
+        "path": "prizes/{prizeId}",
+        "definition": {
+          "entityName": "Prize",
+          "schema": {
+            "$ref": "#/backend/entities/Prize"
+          },
+          "description": "Stores prize tiers."
         }
       },
       {
@@ -176,13 +218,7 @@
           "schema": {
             "$ref": "#/backend/entities/GameState"
           },
-          "description": "Stores the current state of the lucky draw game.",
-          "params": [
-            {
-              "name": "gameStateId",
-              "description": "The ID for identifying the game state."
-            }
-          ]
+          "description": "Stores current game state."
         }
       },
       {
@@ -192,13 +228,7 @@
           "schema": {
             "$ref": "#/backend/entities/Winner"
           },
-          "description": "Stores the history of winners.",
-          "params": [
-            {
-              "name": "winnerId",
-              "description": "The unique identifier of the winner."
-            }
-          ]
+          "description": "Stores winner history."
         }
       },
       {
@@ -208,13 +238,7 @@
           "schema": {
             "$ref": "#/backend/entities/VipUsage"
           },
-          "description": "Tracks spin usage per VIP ID.",
-          "params": [
-            {
-              "name": "vipId",
-              "description": "The unique ID of the VIP."
-            }
-          ]
+          "description": "Tracks usage per VIP."
         }
       }
     ]
