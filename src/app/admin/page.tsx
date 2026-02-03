@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -98,7 +97,7 @@ export default function AdminPage() {
     name: '',
     title: '',
     department: 'MytelPay Executive',
-    role: 'VIP1',
+    role: 'VIP',
     status: 'available'
   });
 
@@ -163,7 +162,7 @@ export default function AdminPage() {
       ...newEmp,
       imageUrl: newEmp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
       status: newEmp.status || 'available',
-      role: newEmp.role || 'VIP1'
+      role: newEmp.role || 'VIP'
     };
 
     setDocumentNonBlocking(doc(db, 'employees', docId), data, { merge: true });
@@ -180,7 +179,7 @@ export default function AdminPage() {
   };
 
   const resetForm = () => {
-    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay Executive', role: 'VIP1', status: 'available' });
+    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay Executive', role: 'VIP', status: 'available' });
     setEditingEmployee(null);
   };
 
@@ -254,9 +253,9 @@ export default function AdminPage() {
             />
           </div>
           
+          <Filter className="w-4 h-4 text-white/30 absolute right-4 md:static" />
           <Select value={roleFilter} onValueChange={setRoleFilter}>
             <SelectTrigger className="w-[180px] bg-white/5 border-white/10 text-white font-bold uppercase text-[10px] tracking-widest h-12">
-              <Filter className="w-3 h-3 mr-2" />
               <SelectValue placeholder="All Roles" />
             </SelectTrigger>
             <SelectContent className="bg-card border-white/10 text-white">

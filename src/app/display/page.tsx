@@ -132,7 +132,7 @@ export default function DisplayPage() {
             department: emp.department || 'MytelPay',
             imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
             status: 'available',
-            role: emp.role || 'VIP1'
+            role: emp.role || 'VIP'
           };
           setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
         }
