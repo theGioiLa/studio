@@ -25,11 +25,16 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const controls = useAnimation();
   const [showWinnerUI, setShowWinnerUI] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
+  
+  // Ref to store a consistent random offset for the landing position
+  const stopOffsetRef = useRef(140);
+  
   const itemWidth = 280; // 260px width + 20px gap
   
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    const sets = 30; // More sets for longer spins
+    // Increase sets to ensure we always have enough items for long deceleration
+    const sets = 40; 
     return Array(sets).fill(employees).flat();
   }, [employees]);
 
@@ -38,34 +43,40 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   useEffect(() => {
     if (employees.length === 0) return;
 
+    // Phase 1: Rapid Spinning (Infinite Loop)
     if (isSpinning && !winnerId && !isStopping) {
       setShowWinnerUI(false);
-      // START IMMEDIATELY: Accelerate faster
       controls.start({
         x: [0, -fullLoopWidth],
         transition: {
           x: {
-            duration: 0.8, // Faster rotation
-            ease: "easeIn",
+            duration: 0.7, // Fast rotation
+            ease: "linear",
             repeat: Infinity,
           }
         }
       });
     } 
+    // Phase 2: Deceleration to Specific Winner
     else if (isSpinning && winnerId && !isStopping && !showWinnerUI) {
       setIsStopping(true);
       
       const winnerIndex = employees.findIndex(e => e.id === winnerId);
       if (winnerIndex !== -1) {
-        // High-precision stopping point calculation
-        const targetSetIndex = 15; 
-        const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth );
+        // Calculate a random offset to land within the center area of the card
+        // Card is 260px wide, center is at 130px. Including 10px side gap, center of slot is 140px.
+        // We land in a safe zone of 100px around the center (from 90px to 190px of the 280px slot)
+        stopOffsetRef.current = 140 + (Math.random() - 0.5) * 100;
+
+        // Choose a set far enough in the future to allow smooth deceleration
+        const targetSetIndex = 25; 
+        const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth + stopOffsetRef.current );
 
         controls.start({
           x: targetX,
           transition: {
-            duration: 6, // Long suspenseful deceleration
-            ease: [0.23, 1, 0.32, 1], // The perfect casino easing
+            duration: 6.5, // Suspenseful long stop
+            ease: [0.23, 1, 0.32, 1], // Perfect casino deceleration curve
           }
         }).then(() => {
           setShowWinnerUI(true);
@@ -74,6 +85,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         });
       }
     } 
+    // Phase 3: Reset / Idle
     else if (!isSpinning && !winnerId) {
       controls.stop();
       controls.set({ x: 0 });
@@ -87,14 +99,14 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
       style={{ contain: 'paint layout' }}
     >
-      {/* Selection Center Indicator */}
+      {/* Selection Center Indicator (Orange Lines) */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-0 bg-secondary/5" />
       </div>
 
-      {/* Center Pointers */}
+      {/* Top & Bottom Pointers */}
       <div className="absolute left-1/2 top-4 z-30 -translate-x-1/2 pointer-events-none animate-bounce">
         <div className="w-8 h-8 bg-secondary shadow-[0_0_20px_rgba(247,148,29,1)]" style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} />
       </div>
@@ -125,7 +137,10 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
                   src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/400/500`} 
                   alt={emp.name} 
                   fill 
-                  className={cn("object-cover", isSpinning && !isStopping && "blur-[1px]")}
+                  className={cn(
+                    "object-cover transition-all duration-300", 
+                    isSpinning && !isStopping && "blur-[1px] opacity-80"
+                  )}
                   sizes="260px"
                   priority={idx < employees.length * 2}
                 />
@@ -153,7 +168,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         })}
       </motion.div>
 
-      {/* Side Fade Gradients - Hardware accelerated */}
+      {/* Side Fade Gradients for visual depth */}
       <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
       <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
     </div>
