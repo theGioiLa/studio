@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -55,7 +54,9 @@ import {
   Trophy,
   Plus,
   Coins,
-  CheckCircle2
+  CheckCircle2,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -267,6 +268,24 @@ export default function AdminPage() {
     }
   };
 
+  const toggleRoleSelection = (role: string, roleEmps: Employee[]) => {
+    const currentList = newPrize.eligibleEmployeeIds || [];
+    const roleIds = roleEmps.map(e => e.id);
+    const allRoleSelected = roleIds.every(id => currentList.includes(id));
+
+    if (allRoleSelected) {
+      // Deselect all for this role
+      setNewPrize({ 
+        ...newPrize, 
+        eligibleEmployeeIds: currentList.filter(id => !roleIds.includes(id)) 
+      });
+    } else {
+      // Select all for this role (avoid duplicates)
+      const newList = Array.from(new Set([...currentList, ...roleIds]));
+      setNewPrize({ ...newPrize, eligibleEmployeeIds: newList });
+    }
+  };
+
   const filteredEmployeesForPrize = useMemo(() => {
     if (!employees) return [];
     if (!prizeSearchQuery) return employees;
@@ -274,17 +293,32 @@ export default function AdminPage() {
     return employees.filter(e => e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q));
   }, [employees, prizeSearchQuery]);
 
+  const groupedEmployeesForWhitelist = useMemo(() => {
+    const groups: Record<string, Employee[]> = {
+      'Super Admin': [],
+      'VVIP': [],
+      'VIP': [],
+      'VIP1': []
+    };
+    filteredEmployeesForPrize.forEach(emp => {
+      if (groups[emp.role]) {
+        groups[emp.role].push(emp);
+      }
+    });
+    return groups;
+  }, [filteredEmployeesForPrize]);
+
   if (!isAuthorized) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
         <Toaster />
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-sm:px-4">
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-primary/20">
             <Lock className="w-10 h-10 text-primary" />
           </div>
           <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Control</h1>
           <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Super Admin Authentication</p>
-          <form onSubmit={handleAdminLogin} className="space-y-4">
+          <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
               <Input placeholder="Enter Super Admin ID" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" />
@@ -303,7 +337,7 @@ export default function AdminPage() {
   if (isEmpLoading || isPrizesLoading) return <div className="h-screen bg-background flex items-center justify-center font-black text-primary animate-pulse">LOADING SYSTEM...</div>;
 
   return (
-    <div className="min-h-screen bg-background text-foreground p-8">
+    <div className="min-h-screen bg-background text-foreground p-8 max-sm:p-4">
       <Toaster />
       <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6">
         <div className="flex items-center gap-6">
@@ -319,7 +353,7 @@ export default function AdminPage() {
 
       <main className="max-w-7xl mx-auto">
         <Tabs defaultValue="participants" className="space-y-8">
-          <TabsList className="bg-white/5 border border-white/10 p-1 rounded-2xl h-14">
+          <TabsList className="bg-white/5 border border-white/10 p-1 rounded-2xl h-14 max-sm:h-auto max-sm:flex-wrap">
             <TabsTrigger value="participants" className="rounded-xl px-8 font-black uppercase italic tracking-widest text-[10px] data-[state=active]:bg-primary">
               <Users className="w-4 h-4 mr-2" /> Participants
             </TabsTrigger>
@@ -346,16 +380,16 @@ export default function AdminPage() {
                   <SelectItem value="VIP1">VIP1 (Staff)</SelectItem>
                 </SelectContent>
               </Select>
-              <Button onClick={() => { resetEmpForm(); setIsEmpDialogOpen(true); }} className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest h-12 px-6">
+              <Button onClick={() => { resetEmpForm(); setIsEmpDialogOpen(true); }} className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest h-12 px-6 max-sm:w-full">
                 <UserPlus className="w-4 h-4 mr-2" /> Add Member
               </Button>
             </div>
 
-            <div className="bg-card/40 backdrop-blur-xl rounded-3xl border border-white/5 overflow-hidden">
+            <div className="bg-card/40 backdrop-blur-xl rounded-3xl border border-white/5 overflow-hidden overflow-x-auto">
               <Table>
                 <TableHeader className="bg-white/5 border-b border-white/5">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Participant</TableHead>
+                    <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14 min-w-[200px]">Participant</TableHead>
                     <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">ID</TableHead>
                     <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Department</TableHead>
                     <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Role</TableHead>
@@ -367,12 +401,12 @@ export default function AdminPage() {
                     <TableRow key={emp.id} className="border-white/5 hover:bg-white/5">
                       <TableCell>
                         <div className="flex items-center gap-4 py-2">
-                          <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-white/10">
+                          <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-white/10 shrink-0">
                             <Image src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/100/100`} alt={emp.name} fill className="object-cover" />
                           </div>
-                          <div>
-                            <div className="font-bold text-white text-lg leading-tight">{emp.name}</div>
-                            <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{emp.title}</div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-white text-lg leading-tight truncate">{emp.name}</div>
+                            <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest truncate">{emp.title}</div>
                           </div>
                         </div>
                       </TableCell>
@@ -446,10 +480,10 @@ export default function AdminPage() {
 
       {/* Employee Dialog */}
       <ShadDialog open={isEmpDialogOpen} onOpenChange={setIsEmpDialogOpen}>
-        <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[600px]">
+        <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[600px] overflow-y-auto max-h-[90vh]">
           <ShadDialogHeader><ShadDialogTitle className="text-2xl font-black italic uppercase text-primary">{editingEmployee ? 'Update Member' : 'New Participant'}</ShadDialogTitle></ShadDialogHeader>
           <div className="grid gap-6 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
               <div className="grid gap-2">
                 <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Official ID</Label>
                 <Input disabled={!!editingEmployee} value={newEmp.id} onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} className="bg-white/5 border-white/10" />
@@ -466,7 +500,7 @@ export default function AdminPage() {
                 <SelectContent className="bg-card border-white/10 text-white">{DEPARTMENTS.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
               <div className="grid gap-2">
                 <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Title</Label>
                 <Input value={newEmp.title} onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} className="bg-white/5 border-white/10" />
@@ -484,9 +518,25 @@ export default function AdminPage() {
                 </Select>
               </div>
             </div>
-            <div className="grid gap-2">
-              <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Original Photo URL</Label>
-              <Input value={newEmp.imageUrl} onChange={(e) => setNewEmp({...newEmp, imageUrl: e.target.value})} className="bg-white/5 border-white/10" />
+            <div className="grid gap-4">
+               <div className="grid gap-2">
+                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Original Photo URL</Label>
+                <div className="flex gap-2">
+                  <Input value={newEmp.imageUrl} onChange={(e) => setNewEmp({...newEmp, imageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste URL..." />
+                  <div className="w-10 h-10 rounded-md border border-white/10 bg-white/5 flex items-center justify-center shrink-0">
+                    {newEmp.imageUrl ? <Image src={newEmp.imageUrl} alt="preview" width={40} height={40} className="object-cover rounded-md" /> : <ImageIcon className="w-4 h-4 text-white/20" />}
+                  </div>
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">AI Chibi Photo URL</Label>
+                <div className="flex gap-2">
+                  <Input value={newEmp.chibiImageUrl} onChange={(e) => setNewEmp({...newEmp, chibiImageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste Chibi URL..." />
+                  <div className="w-10 h-10 rounded-md border border-secondary/20 bg-secondary/5 flex items-center justify-center shrink-0">
+                    {newEmp.chibiImageUrl ? <Image src={newEmp.chibiImageUrl} alt="preview" width={40} height={40} className="object-cover rounded-md" /> : <Sparkles className="w-4 h-4 text-secondary/20" />}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           <ShadDialogFooter><Button onClick={handleSaveEmployee} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">Save Member</Button></ShadDialogFooter>
@@ -495,7 +545,7 @@ export default function AdminPage() {
 
       {/* Prize Dialog */}
       <ShadDialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
-        <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[750px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
           <div className="p-6 border-b border-white/5">
             <ShadDialogTitle className="text-2xl font-black italic uppercase text-secondary">Manage Prize Tier</ShadDialogTitle>
           </div>
@@ -544,37 +594,60 @@ export default function AdminPage() {
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-white/30" />
                   <Input 
-                    placeholder="Search for whitelist..." 
+                    placeholder="Quick search..." 
                     value={prizeSearchQuery} 
                     onChange={(e) => setPrizeSearchQuery(e.target.value)}
                     className="bg-white/5 border-white/10 pl-9 h-10 text-xs"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 bg-white/5 rounded-2xl p-4 max-h-60 overflow-y-auto border border-white/5">
-                  {filteredEmployeesForPrize.map(emp => {
-                    const isSelected = newPrize.eligibleEmployeeIds?.includes(emp.id);
+                <div className="space-y-6">
+                  {Object.entries(groupedEmployeesForWhitelist).map(([role, emps]) => {
+                    if (emps.length === 0) return null;
+                    const roleIds = emps.map(e => e.id);
+                    const allRoleSelected = roleIds.every(id => newPrize.eligibleEmployeeIds?.includes(id));
+                    
                     return (
-                      <div 
-                        key={emp.id} 
-                        onClick={() => togglePrizeEligibility(emp.id)}
-                        className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-all border ${
-                          isSelected ? 'bg-secondary/10 border-secondary/30' : 'bg-transparent border-transparent hover:bg-white/5'
-                        }`}
-                      >
-                        <Checkbox checked={isSelected} onCheckedChange={() => togglePrizeEligibility(emp.id)} />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-[11px] font-bold text-white truncate">{emp.name}</div>
-                          <div className="text-[8px] text-white/40 uppercase font-black truncate">{emp.role} • {emp.id}</div>
+                      <div key={role} className="space-y-3">
+                        <div className="flex justify-between items-center border-b border-white/5 pb-2">
+                          <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">{role} ({emps.length})</h4>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => toggleRoleSelection(role, emps)}
+                            className="h-6 text-[8px] uppercase font-black hover:bg-white/5 text-white/40 hover:text-white"
+                          >
+                            {allRoleSelected ? <><Square className="w-3 h-3 mr-1" /> Deselect All</> : <><CheckSquare className="w-3 h-3 mr-1" /> Select All</>}
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {emps.map(emp => {
+                            const isSelected = newPrize.eligibleEmployeeIds?.includes(emp.id);
+                            return (
+                              <div 
+                                key={emp.id} 
+                                onClick={() => togglePrizeEligibility(emp.id)}
+                                className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-all border ${
+                                  isSelected ? 'bg-secondary/10 border-secondary/30' : 'bg-white/5 border-transparent hover:border-white/10'
+                                }`}
+                              >
+                                <Checkbox checked={isSelected} onCheckedChange={() => togglePrizeEligibility(emp.id)} />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-[11px] font-bold text-white truncate">{emp.name}</div>
+                                  <div className="text-[8px] text-white/40 uppercase font-black truncate">{emp.id} • {emp.title}</div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     );
                   })}
                   {filteredEmployeesForPrize.length === 0 && (
-                    <div className="col-span-2 py-8 text-center text-white/20 text-[10px] uppercase font-bold">No participants found</div>
+                    <div className="py-8 text-center text-white/20 text-[10px] uppercase font-bold">No participants found</div>
                   )}
                 </div>
-                <p className="text-[9px] text-white/30 italic">Only the selected participants will have a chance to win this prize. If nobody is selected, everyone will be eligible.</p>
+                <p className="text-[9px] text-white/30 italic">Tip: If no participants are selected for a prize, everyone will be eligible by default.</p>
               </div>
             </div>
           </ScrollArea>
