@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -34,7 +35,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, UserPlus, Trash2, Edit2, Users, ShieldCheck, Filter, Search, Crown, Lock, Key } from 'lucide-react';
+import { ArrowLeft, UserPlus, Trash2, Edit2, Users, ShieldCheck, Filter, Search, Crown, Lock, Key, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
 import { motion } from 'framer-motion';
@@ -45,6 +46,8 @@ interface Employee {
   title: string;
   department: string;
   imageUrl: string;
+  chibiImageUrl: string;
+  aiRole: string;
   status: 'available' | 'won';
   role: 'Super Admin' | 'VVIP' | 'VIP' | 'VIP1';
 }
@@ -98,7 +101,10 @@ export default function AdminPage() {
     title: '',
     department: 'MytelPay Executive',
     role: 'VIP',
-    status: 'available'
+    status: 'available',
+    aiRole: '',
+    imageUrl: '',
+    chibiImageUrl: ''
   });
 
   useEffect(() => {
@@ -161,8 +167,10 @@ export default function AdminPage() {
     const data = {
       ...newEmp,
       imageUrl: newEmp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
+      chibiImageUrl: newEmp.chibiImageUrl || `https://picsum.photos/seed/${docId}-chibi/400/500`,
       status: newEmp.status || 'available',
-      role: newEmp.role || 'VIP'
+      role: newEmp.role || 'VIP',
+      aiRole: newEmp.aiRole || 'AI Explorer'
     };
 
     setDocumentNonBlocking(doc(db, 'employees', docId), data, { merge: true });
@@ -179,7 +187,7 @@ export default function AdminPage() {
   };
 
   const resetForm = () => {
-    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay Executive', role: 'VIP', status: 'available' });
+    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay Executive', role: 'VIP', status: 'available', aiRole: '', imageUrl: '', chibiImageUrl: '' });
     setEditingEmployee(null);
   };
 
@@ -253,7 +261,6 @@ export default function AdminPage() {
             />
           </div>
           
-          <Filter className="w-4 h-4 text-white/30 absolute right-4 md:static" />
           <Select value={roleFilter} onValueChange={setRoleFilter}>
             <SelectTrigger className="w-[180px] bg-white/5 border-white/10 text-white font-bold uppercase text-[10px] tracking-widest h-12">
               <SelectValue placeholder="All Roles" />
@@ -273,7 +280,7 @@ export default function AdminPage() {
                 <UserPlus className="w-4 h-4" /> Add Member
               </Button>
             </ShadDialogTrigger>
-            <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[500px]">
+            <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[600px] max-h-[90vh] overflow-y-auto custom-scrollbar">
               <ShadDialogHeader>
                 <ShadDialogTitle className="text-2xl font-black italic uppercase text-primary">
                   {editingEmployee ? 'Update Member' : 'New Participant'}
@@ -339,6 +346,52 @@ export default function AdminPage() {
                     </Select>
                   </div>
                 </div>
+
+                <div className="space-y-4 pt-4 border-t border-white/5">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-secondary flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" /> AI Persona & Images
+                  </h3>
+                  
+                  <div className="grid gap-2">
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">AI Role (Persona)</Label>
+                    <Input 
+                      value={newEmp.aiRole} 
+                      onChange={(e) => setNewEmp({...newEmp, aiRole: e.target.value})} 
+                      className="bg-white/5 border-white/10" 
+                      placeholder="e.g. Code Wizard, Digital Architect..."
+                    />
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Original Photo URL</Label>
+                    <div className="flex gap-2">
+                      <Input 
+                        value={newEmp.imageUrl} 
+                        onChange={(e) => setNewEmp({...newEmp, imageUrl: e.target.value})} 
+                        className="bg-white/5 border-white/10 flex-1" 
+                        placeholder="Paste image link here"
+                      />
+                      <div className="w-10 h-10 rounded-md border border-white/10 bg-white/5 flex items-center justify-center shrink-0">
+                        {newEmp.imageUrl ? <Image src={newEmp.imageUrl} alt="preview" width={40} height={40} className="object-cover rounded-md" /> : <ImageIcon className="w-4 h-4 text-white/20" />}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">AI Chibi Photo URL</Label>
+                    <div className="flex gap-2">
+                      <Input 
+                        value={newEmp.chibiImageUrl} 
+                        onChange={(e) => setNewEmp({...newEmp, chibiImageUrl: e.target.value})} 
+                        className="bg-white/5 border-white/10 flex-1" 
+                        placeholder="Paste chibi link here"
+                      />
+                      <div className="w-10 h-10 rounded-md border border-secondary/20 bg-secondary/5 flex items-center justify-center shrink-0">
+                        {newEmp.chibiImageUrl ? <Image src={newEmp.chibiImageUrl} alt="preview" width={40} height={40} className="object-cover rounded-md" /> : <Sparkles className="w-4 h-4 text-secondary/20" />}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
               <ShadDialogFooter>
                 <Button onClick={handleSave} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">
@@ -357,7 +410,7 @@ export default function AdminPage() {
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Participant</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">ID</TableHead>
-                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Department</TableHead>
+                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Persona</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Role</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14 text-right">Actions</TableHead>
               </TableRow>
@@ -367,17 +420,26 @@ export default function AdminPage() {
                 <TableRow key={emp.id} className="border-white/5 hover:bg-white/5 transition-colors">
                   <TableCell>
                     <div className="flex items-center gap-4 py-2">
-                      <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-white/10">
-                        <Image src={emp.imageUrl} alt={emp.name} fill className="object-cover" />
+                      <div className="flex -space-x-4">
+                        <div className="relative w-12 h-12 rounded-xl overflow-hidden border-2 border-white/10 z-10 bg-black">
+                          <Image src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/100/100`} alt={emp.name} fill className="object-cover" />
+                        </div>
+                        <div className="relative w-12 h-12 rounded-xl overflow-hidden border-2 border-secondary/30 z-0 bg-black">
+                          <Image src={emp.chibiImageUrl || `https://picsum.photos/seed/${emp.id}-chibi/100/100`} alt={emp.name} fill className="object-cover" />
+                        </div>
                       </div>
-                      <div>
+                      <div className="pl-2">
                         <div className="font-bold text-white text-lg leading-tight">{emp.name}</div>
                         <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{emp.title}</div>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell className="font-mono text-white/60 text-xs">#{emp.id}</TableCell>
-                  <TableCell className="text-white/80 font-medium">{emp.department}</TableCell>
+                  <TableCell>
+                    <div className="text-secondary font-black italic text-xs uppercase tracking-wider">
+                      {emp.aiRole || 'No Persona'}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${
                       emp.role === 'Super Admin' ? 'bg-secondary/20 text-secondary border border-secondary/30' :
@@ -412,6 +474,18 @@ export default function AdminPage() {
           </Table>
         </div>
       </main>
+      <style jsx global>{`
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: rgba(255, 255, 255, 0.05);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: rgba(237, 0, 140, 0.3);
+          border-radius: 10px;
+        }
+      `}</style>
     </div>
   );
 }

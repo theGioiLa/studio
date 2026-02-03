@@ -25,13 +25,27 @@
         },
         "imageUrl": {
           "type": "string",
-          "description": "URL of the employee's image.",
+          "description": "URL of the employee's original photo.",
           "format": "uri"
+        },
+        "chibiImageUrl": {
+          "type": "string",
+          "description": "URL of the employee's AI Chibi version.",
+          "format": "uri"
+        },
+        "aiRole": {
+          "type": "string",
+          "description": "The employee's persona in the AI world."
         },
         "status": {
           "type": "string",
           "description": "The employee's status (available/won).",
           "format": "string"
+        },
+        "role": {
+          "type": "string",
+          "description": "The ceremony role (Super Admin, VVIP, VIP, VIP1).",
+          "enum": ["Super Admin", "VVIP", "VIP", "VIP1"]
         }
       },
       "required": [
@@ -40,7 +54,8 @@
         "title",
         "department",
         "imageUrl",
-        "status"
+        "status",
+        "role"
       ]
     },
     "GameState": {

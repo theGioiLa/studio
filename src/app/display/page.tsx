@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -20,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, AlertTriangle, Trophy, Home, X, CheckCircle2 } from 'lucide-react';
+import { RefreshCcw, AlertTriangle, Trophy, Home, X, CheckCircle2, Sparkles } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
 import { employees as rawEmployees } from './employees';
@@ -49,6 +50,8 @@ interface Employee {
   title: string;
   department: string;
   imageUrl: string;
+  chibiImageUrl: string;
+  aiRole: string;
   status: 'available' | 'won';
   role: string;
 }
@@ -124,14 +127,18 @@ export default function DisplayPage() {
       rawEmployees.forEach((emp) => {
         const docId = emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '');
         const existing = employees?.find(e => e.id === docId);
-        if (!existing) {
+        
+        // If not existing OR missing the new Chibi field, we re-seed it
+        if (!existing || !existing.chibiImageUrl) {
           const employeeData: Employee = {
             id: docId,
             name: emp.name,
             title: emp.position || 'Gala Participant',
             department: emp.department || 'MytelPay',
-            imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
-            status: 'available',
+            imageUrl: emp.imageUrl || existing?.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
+            chibiImageUrl: `https://picsum.photos/seed/${docId}-chibi/400/500`, // Default chibi
+            aiRole: 'Gala Hero', // Default AI role
+            status: existing?.status || 'available',
             role: emp.role || 'VIP'
           };
           setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
@@ -181,10 +188,8 @@ export default function DisplayPage() {
       const winnersSnap = await getDocs(collection(db, 'winners'));
       winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
       
-      rawEmployees.forEach((emp) => {
-          const docId = emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-          setDocumentNonBlocking(doc(db, 'employees', docId), { status: 'available' }, { merge: true });
-      });
+      const employeesSnap = await getDocs(collection(db, 'employees'));
+      employeesSnap.forEach(e => updateDocumentNonBlocking(doc(db, 'employees', e.id), { status: 'available' }));
 
       const vipUsageSnap = await getDocs(collection(db, 'vipUsage'));
       vipUsageSnap.forEach(v => deleteDocumentNonBlocking(doc(db, 'vipUsage', v.id)));
@@ -240,6 +245,8 @@ export default function DisplayPage() {
           employeeId: result.winnerId,
           name: winnerData.name,
           imageUrl: winnerData.imageUrl,
+          chibiImageUrl: winnerData.chibiImageUrl,
+          aiRole: winnerData.aiRole,
           title: winnerData.title,
           timestamp: Date.now(),
           prizeRank: winnersCountRef.current + 1
@@ -452,22 +459,34 @@ export default function DisplayPage() {
 
             {winningEmployee && (
               <div className="flex flex-col items-center">
-                <div className="relative w-56 h-56 rounded-[2.5rem] overflow-hidden border-8 border-primary/50 mb-6 shadow-2xl scale-110">
-                  <Image 
-                    src={winningEmployee.imageUrl} 
-                    alt={winningEmployee.name} 
-                    fill 
-                    className="object-cover"
-                  />
+                <div className="relative flex items-center justify-center mb-8">
+                  {/* Photo Swap Effect Container */}
+                  <div className="relative w-56 h-56 rounded-[2.5rem] overflow-hidden border-8 border-primary/50 shadow-2xl animate-pulse">
+                    <Image 
+                      src={winningEmployee.chibiImageUrl || winningEmployee.imageUrl} 
+                      alt={winningEmployee.name} 
+                      fill 
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="absolute -bottom-4 -right-4 bg-secondary text-black font-black p-3 rounded-2xl border-4 border-card shadow-lg flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    <span className="text-[10px] uppercase italic tracking-tighter">AI CHIBI</span>
+                  </div>
                 </div>
                 
                 <h2 className="text-4xl font-black text-gold uppercase italic tracking-tight mb-1">
                   {winningEmployee.name}
                 </h2>
-                <p className="text-lg text-white font-bold uppercase tracking-widest opacity-80">
-                  {winningEmployee.title}
-                </p>
-                <p className="text-[10px] text-primary font-black uppercase tracking-[0.3em] mt-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="px-3 py-1 bg-white/5 rounded-full border border-white/10 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                    {winningEmployee.title}
+                  </div>
+                  <div className="px-3 py-1 bg-primary/10 rounded-full border border-primary/20 text-[9px] font-black uppercase tracking-widest text-primary italic">
+                    {winningEmployee.aiRole || 'AI World Hero'}
+                  </div>
+                </div>
+                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em] mt-1">
                   {winningEmployee.department} Department
                 </p>
               </div>
