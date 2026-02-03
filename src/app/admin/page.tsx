@@ -90,6 +90,7 @@ const ROLE_PRIORITY: Record<string, number> = {
 };
 
 const DEPARTMENTS = [
+  'MytelPay',
   'Board of Directors',
   'MytelPay Executive',
   'IT Center',
@@ -270,18 +271,14 @@ export default function AdminPage() {
     const currentList = newPrize.eligibleEmployeeIds || [];
     const roleIds = roleEmps.map(e => e.id);
     
-    // Logic: If some or none of the role members are selected, select all. 
-    // If all are already selected, deselect all.
     const areAllSelected = roleIds.every(id => currentList.includes(id));
 
     if (areAllSelected) {
-      // Deselect all members of this role
       setNewPrize({ 
         ...newPrize, 
         eligibleEmployeeIds: currentList.filter(id => !roleIds.includes(id)) 
       });
     } else {
-      // Select all members of this role (union)
       const newList = Array.from(new Set([...currentList, ...roleIds]));
       setNewPrize({ ...newPrize, eligibleEmployeeIds: newList });
     }
@@ -322,7 +319,7 @@ export default function AdminPage() {
           <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
-              <Input placeholder="Enter Super Admin ID" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" />
+              <Input placeholder="Enter Super Admin ID" value={adminIdInput} onChange={(e) => adminIdInput = e.target.value} className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" />
             </div>
             {loginError && <div className="text-destructive text-xs font-bold uppercase tracking-widest">{loginError}</div>}
             <Button type="submit" className="w-full h-14 text-lg font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest">Unlock System</Button>
@@ -501,8 +498,8 @@ export default function AdminPage() {
               </div>
               <div className="grid gap-2">
                 <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Department</Label>
-                <Select value={newEmp.department} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
-                  <SelectTrigger className="bg-white/5 border-white/10">{SelectValue ? <SelectValue /> : 'Assign Dept'}</SelectTrigger>
+                <Select value={newEmp.department || 'MytelPay Executive'} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
+                  <SelectTrigger className="bg-white/5 border-white/10">{newEmp.department || 'Assign Dept'}</SelectTrigger>
                   <SelectContent className="bg-card border-white/10 text-white">{DEPARTMENTS.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
@@ -513,7 +510,7 @@ export default function AdminPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Role</Label>
-                  <Select value={newEmp.role} onValueChange={(val: any) => setNewEmp({...newEmp, role: val})}>
+                  <Select value={newEmp.role || 'VIP'} onValueChange={(val: any) => setNewEmp({...newEmp, role: val})}>
                     <SelectTrigger className="bg-white/5 border-white/10"><SelectValue /></SelectTrigger>
                     <SelectContent className="bg-card border-white/10 text-white">
                       <SelectItem value="Super Admin">Super Admin</SelectItem>
@@ -604,7 +601,7 @@ export default function AdminPage() {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-white/30" />
                   <Input 
                     placeholder="Quick search..." 
-                    value={prizeSearchQuery} 
+                    value={prizeSearchQuery || ''} 
                     onChange={(e) => setPrizeSearchQuery(e.target.value)}
                     className="bg-white/5 border-white/10 pl-9 h-10 text-xs"
                   />
