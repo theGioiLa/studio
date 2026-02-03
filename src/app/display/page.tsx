@@ -56,8 +56,10 @@ export default function DisplayPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
+  
   const isProcessingRef = useRef(false);
   const hasResetStaleState = useRef(false);
+  const employeesRefInternal = useRef<Employee[]>([]);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -73,12 +75,19 @@ export default function DisplayPage() {
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
 
+  // Sync employees to ref for stable callbacks
+  useEffect(() => {
+    if (employees) {
+      employeesRefInternal.current = employees;
+    }
+  }, [employees]);
+
   const winningEmployee = useMemo(() => {
     if (!gameState?.currentWinnerId || !employees) return null;
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
-  // Reset stale spinning state on initial load to prevent infinite loops from crashes
+  // Reset stale spinning state on initial load
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -135,12 +144,11 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
 
-  // Lock participants when spin starts to prevent carousel glitches
+  // Lock participants when spin starts
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
       const participants = employees.filter(e => e.status === 'available');
       setSpinParticipants(participants);
-      isProcessingRef.current = false;
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
     }
@@ -174,17 +182,18 @@ export default function DisplayPage() {
     setShowWinnerDialog(false);
     isProcessingRef.current = false;
     setTimeout(() => setIsResetting(false), 1000);
-    toast({ title: "Session Reset", description: "The awards history has been cleared." });
+    toast({ title: "Session Reset", description: "All awards history has been cleared." });
   }, [winners, employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (!employees || !user || isProcessingRef.current) return;
+    const currentEmployees = employeesRefInternal.current;
+    if (currentEmployees.length === 0 || !user || isProcessingRef.current) return;
     
     isProcessingRef.current = true;
     try {
-      const result = await selectWinner({ employees });
+      const result = await selectWinner({ employees: currentEmployees });
       if (result.winnerId) {
-        const winnerData = employees.find(e => e.id === result.winnerId);
+        const winnerData = currentEmployees.find(e => e.id === result.winnerId);
         if (!winnerData) {
             isProcessingRef.current = false;
             return;
@@ -220,7 +229,7 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [employees, db, gameStateRef, user]);
+  }, [db, gameStateRef, user]);
 
   // Automated trigger to stop spin after 5 seconds
   useEffect(() => {

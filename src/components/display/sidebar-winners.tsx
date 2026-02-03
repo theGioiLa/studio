@@ -1,4 +1,3 @@
-
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,11 +11,14 @@ interface Winner {
   timestamp: number;
 }
 
-export function SidebarWinners({ winners }: { winners: Winner[] }) {
+export function SidebarWinners({ winners }: { winners: any[] }) {
+  // Sort by timestamp descending just to be sure
+  const sortedWinners = [...winners].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
   return (
     <div className="space-y-4">
       <AnimatePresence mode="popLayout">
-        {winners.map((winner, idx) => (
+        {sortedWinners.map((winner, idx) => (
           <motion.div
             key={winner.id}
             layout
@@ -27,21 +29,21 @@ export function SidebarWinners({ winners }: { winners: Winner[] }) {
           >
             <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 border border-primary/30 group-hover:border-primary transition-colors">
               <Image 
-                src={winner.imageUrl} 
-                alt={winner.name} 
+                src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} 
+                alt={winner.name || "Winner"} 
                 fill 
                 className="object-cover" 
               />
             </div>
             <div className="flex-1 overflow-hidden">
-              <div className="font-bold text-lg truncate">{winner.name}</div>
-              <div className="text-xs text-muted-foreground uppercase tracking-widest truncate">{winner.title}</div>
+              <div className="font-bold text-lg truncate text-white">{winner.name || "Award Winner"}</div>
+              <div className="text-xs text-muted-foreground uppercase tracking-widest truncate">{winner.title || "Excellence Award"}</div>
             </div>
-            <div className="text-primary font-black italic">#{winners.length - idx}</div>
+            <div className="text-primary font-black italic">#{sortedWinners.length - idx}</div>
           </motion.div>
         ))}
       </AnimatePresence>
-      {winners.length === 0 && (
+      {sortedWinners.length === 0 && (
         <div className="text-center py-20 text-muted-foreground opacity-50 italic">
           No winners yet...
         </div>
