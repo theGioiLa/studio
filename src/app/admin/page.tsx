@@ -134,7 +134,7 @@ export default function AdminPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   
   const [newEmp, setNewEmp] = useState<Partial<Employee>>({
-    id: '', name: '', title: '', department: 'MytelPay Executive', role: 'VIP', status: 'available', aiRole: '', imageUrl: '', chibiImageUrl: ''
+    id: '', name: '', title: '', department: 'MytelPay', role: 'VIP', status: 'available', aiRole: '', imageUrl: '', chibiImageUrl: ''
   });
 
   const [newPrize, setNewPrize] = useState<Partial<Prize>>({
@@ -236,7 +236,7 @@ export default function AdminPage() {
   };
 
   const resetEmpForm = () => {
-    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay Executive', role: 'VIP', status: 'available', aiRole: '', imageUrl: '', chibiImageUrl: '' });
+    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay', role: 'VIP', status: 'available', aiRole: '', imageUrl: '', chibiImageUrl: '' });
     setEditingEmployee(null);
   };
 
@@ -319,7 +319,7 @@ export default function AdminPage() {
           <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
-              <Input placeholder="Enter Super Admin ID" value={adminIdInput} onChange={(e) => adminIdInput = e.target.value} className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" />
+              <Input placeholder="Enter Super Admin ID" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" />
             </div>
             {loginError && <div className="text-destructive text-xs font-bold uppercase tracking-widest">{loginError}</div>}
             <Button type="submit" className="w-full h-14 text-lg font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest">Unlock System</Button>
@@ -498,7 +498,7 @@ export default function AdminPage() {
               </div>
               <div className="grid gap-2">
                 <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Department</Label>
-                <Select value={newEmp.department || 'MytelPay Executive'} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
+                <Select value={newEmp.department || 'MytelPay'} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
                   <SelectTrigger className="bg-white/5 border-white/10">{newEmp.department || 'Assign Dept'}</SelectTrigger>
                   <SelectContent className="bg-card border-white/10 text-white">{DEPARTMENTS.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
                 </Select>
