@@ -8,10 +8,12 @@ import {
   useCollection, 
   useMemoFirebase,
   updateDocumentNonBlocking,
-  addDocumentNonBlocking,
-  setDocumentNonBlocking
+  setDocumentNonBlocking,
+  useAuth,
+  useUser,
+  initiateAnonymousSignIn
 } from '@/firebase';
-import { collection, doc, query, orderBy, getDocs } from 'firebase/firestore';
+import { collection, doc, query, orderBy } from 'firebase/firestore';
 import { SlotMachine } from '@/components/display/slot-machine';
 import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
@@ -20,7 +22,16 @@ import { selectWinner } from '@/ai/flows/automated-winner-selection';
 
 export default function DisplayPage() {
   const db = useFirestore();
+  const auth = useAuth();
+  const { user, isUserLoading } = useUser();
   const { toast } = useToast();
+
+  // Ensure user is signed in anonymously to allow writes
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [user, isUserLoading, auth]);
 
   // Memoized references for hooks
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
@@ -31,28 +42,35 @@ export default function DisplayPage() {
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
 
-  // Seed data logic moved to client
+  // Seed data logic
   useEffect(() => {
     async function checkAndSeed() {
-      if (!employees || employees.length > 0 || isLoadingEmployees) return;
+      // Only seed if user is authenticated and employees are loaded but empty
+      if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
       
       const mockEmployees = [
-        { name: "Alice Nguyen", title: "Senior Developer", department: "IT", status: "available", imageUrl: "https://picsum.photos/seed/1/400/500" },
-        { name: "Bob Smith", title: "HR Manager", department: "HR", status: "available", imageUrl: "https://picsum.photos/seed/2/400/500" },
-        { name: "Charlie Lam", title: "Marketing Lead", department: "Marketing", status: "available", imageUrl: "https://picsum.photos/seed/3/400/500" },
-        { name: "Diana Prince", title: "Product Owner", department: "Product", status: "available", imageUrl: "https://picsum.photos/seed/4/400/500" },
-        { name: "Evan Wright", title: "Support Specialist", department: "Customer Care", status: "available", imageUrl: "https://picsum.photos/seed/5/400/500" },
-        { name: "Fiona Chen", title: "UI/UX Designer", department: "Design", status: "available", imageUrl: "https://picsum.photos/seed/6/400/500" },
-        { name: "George Kim", title: "Backend Engineer", department: "IT", status: "available", imageUrl: "https://picsum.photos/seed/7/400/500" },
-        { name: "Hannah Abbott", title: "Content Writer", department: "Marketing", status: "available", imageUrl: "https://picsum.photos/seed/8/400/500" },
-        { name: "Ivan Rossi", title: "Sales Executive", department: "Sales", status: "available", imageUrl: "https://picsum.photos/seed/9/400/500" },
-        { name: "Julia Roberts", title: "Data Analyst", department: "Operations", status: "available", imageUrl: "https://picsum.photos/seed/10/400/500" },
-        { name: "Kevin Hart", title: "Comms Director", department: "Communications", status: "available", imageUrl: "https://picsum.photos/seed/11/400/500" },
-        { name: "Laura Palmer", title: "Legal Counsel", department: "Legal", status: "available", imageUrl: "https://picsum.photos/seed/12/400/500" },
+        { name: "Alice Nguyen", title: "Senior Developer", department: "IT", imageUrl: "https://picsum.photos/seed/1/400/500" },
+        { name: "Bob Smith", title: "HR Manager", department: "HR", imageUrl: "https://picsum.photos/seed/2/400/500" },
+        { name: "Charlie Lam", title: "Marketing Lead", department: "Marketing", imageUrl: "https://picsum.photos/seed/3/400/500" },
+        { name: "Diana Prince", title: "Product Owner", department: "Product", imageUrl: "https://picsum.photos/seed/4/400/500" },
+        { name: "Evan Wright", title: "Support Specialist", department: "Customer Care", imageUrl: "https://picsum.photos/seed/5/400/500" },
+        { name: "Fiona Chen", title: "UI/UX Designer", department: "Design", imageUrl: "https://picsum.photos/seed/6/400/500" },
+        { name: "George Kim", title: "Backend Engineer", department: "IT", imageUrl: "https://picsum.photos/seed/7/400/500" },
+        { name: "Hannah Abbott", title: "Content Writer", department: "Marketing", imageUrl: "https://picsum.photos/seed/8/400/500" },
+        { name: "Ivan Rossi", title: "Sales Executive", department: "Sales", imageUrl: "https://picsum.photos/seed/9/400/500" },
+        { name: "Julia Roberts", title: "Data Analyst", department: "Operations", imageUrl: "https://picsum.photos/seed/10/400/500" },
+        { name: "Kevin Hart", title: "Comms Director", department: "Communications", imageUrl: "https://picsum.photos/seed/11/400/500" },
+        { name: "Laura Palmer", title: "Legal Counsel", department: "Legal", imageUrl: "https://picsum.photos/seed/12/400/500" },
       ];
 
       for (const emp of mockEmployees) {
-        addDocumentNonBlocking(employeesRef, { ...emp, status: 'available' });
+        // Use doc(collection) to generate an ID manually so we can include it in the data
+        const newEmpRef = doc(employeesRef);
+        setDocumentNonBlocking(newEmpRef, { 
+          ...emp, 
+          id: newEmpRef.id, 
+          status: 'available' 
+        }, { merge: true });
       }
       
       setDocumentNonBlocking(gameStateRef, {
@@ -65,11 +83,11 @@ export default function DisplayPage() {
     }
 
     checkAndSeed();
-  }, [employees, isLoadingEmployees, employeesRef, gameStateRef]);
+  }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
 
   // Handle winner processing logic
   const handleProcessWinner = useCallback(async () => {
-    if (!employees) return;
+    if (!employees || !user) return;
 
     try {
       const result = await selectWinner({ employees });
@@ -84,14 +102,16 @@ export default function DisplayPage() {
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
 
         // 2. Record the win
-        addDocumentNonBlocking(collection(db, 'winners'), {
+        const winnerHistoryRef = doc(collection(db, 'winners'));
+        setDocumentNonBlocking(winnerHistoryRef, {
+          id: winnerHistoryRef.id,
           employeeId: result.winnerId,
           name: winnerData.name,
           imageUrl: winnerData.imageUrl,
           title: winnerData.title,
           timestamp: Date.now(),
           prizeRank: 'Employee Award 2025'
-        });
+        }, { merge: true });
 
         // 3. Update game state to stop spinning
         updateDocumentNonBlocking(gameStateRef, {
@@ -111,7 +131,7 @@ export default function DisplayPage() {
       console.error("Failed to process winner:", error);
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
     }
-  }, [employees, db, gameStateRef, toast]);
+  }, [employees, db, gameStateRef, toast, user]);
 
   // Monitor spinning state to trigger winner processing
   useEffect(() => {

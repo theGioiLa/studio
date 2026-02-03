@@ -3,29 +3,46 @@
 
 import { useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { 
+  useFirestore, 
+  useDoc, 
+  useMemoFirebase, 
+  updateDocumentNonBlocking,
+  useAuth,
+  useUser,
+  initiateAnonymousSignIn
+} from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 
 function RemoteContent() {
   const searchParams = useSearchParams();
   const vipName = searchParams.get('vipName') || 'Guest';
   const db = useFirestore();
+  const auth = useAuth();
+  const { user, isUserLoading } = useUser();
+
+  // Ensure user is signed in anonymously to allow writes
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [user, isUserLoading, auth]);
 
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const { data: gameState } = useDoc(gameStateRef);
 
   useEffect(() => {
+    if (!user) return;
     // Announce connection to the main display
     updateDocumentNonBlocking(gameStateRef, {
       activeVip: vipName,
       lastVipConnection: Date.now()
     });
-  }, [vipName, gameStateRef]);
+  }, [vipName, gameStateRef, user]);
 
   const handleSpin = () => {
-    if (gameState?.isSpinning) return;
+    if (gameState?.isSpinning || !user) return;
     
     // Haptic feedback
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {
@@ -63,7 +80,8 @@ function RemoteContent() {
             >
               <button
                 onClick={handleSpin}
-                className="w-64 h-64 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_50px_rgba(237,0,140,0.5)] active:scale-95 transition-transform relative group"
+                disabled={!user}
+                className="w-64 h-64 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_50px_rgba(237,0,140,0.5)] active:scale-95 transition-transform relative group disabled:opacity-50"
               >
                 <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-ping group-active:animate-none" />
                 <span className="tracking-tighter italic">SPIN</span>
