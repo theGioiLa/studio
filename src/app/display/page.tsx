@@ -9,6 +9,7 @@ import {
   useMemoFirebase,
   updateDocumentNonBlocking,
   setDocumentNonBlocking,
+  deleteDocumentNonBlocking,
   useAuth,
   useUser,
   initiateAnonymousSignIn
@@ -18,6 +19,8 @@ import { SlotMachine } from '@/components/display/slot-machine';
 import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
+import { Button } from '@/components/ui/button';
+import { RefreshCcw } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 
 export default function DisplayPage() {
@@ -45,7 +48,6 @@ export default function DisplayPage() {
   // Seed data logic
   useEffect(() => {
     async function checkAndSeed() {
-      // Only seed if user is authenticated and employees are loaded but empty
       if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
       
       const mockEmployees = [
@@ -64,7 +66,6 @@ export default function DisplayPage() {
       ];
 
       for (const emp of mockEmployees) {
-        // Use doc(collection) to generate an ID manually so we can include it in the data
         const newEmpRef = doc(employeesRef);
         setDocumentNonBlocking(newEmpRef, { 
           ...emp, 
@@ -85,6 +86,34 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
 
+  // Handle Reset logic
+  const handleReset = useCallback(() => {
+    if (!confirm('Are you sure you want to reset the leaderboard and all participant statuses?')) return;
+
+    // 1. Delete all winners
+    winners?.forEach(winner => {
+      deleteDocumentNonBlocking(doc(db, 'winners', winner.id));
+    });
+
+    // 2. Set all employees back to available
+    employees?.forEach(employee => {
+      updateDocumentNonBlocking(doc(db, 'employees', employee.id), { status: 'available' });
+    });
+
+    // 3. Reset game state
+    updateDocumentNonBlocking(gameStateRef, {
+      isSpinning: false,
+      triggerBy: '',
+      currentWinnerId: '',
+      lastUpdate: Date.now()
+    });
+
+    toast({
+      title: "Session Reset",
+      description: "The leaderboard has been cleared and participants are ready to win again.",
+    });
+  }, [winners, employees, db, gameStateRef, toast]);
+
   // Handle winner processing logic
   const handleProcessWinner = useCallback(async () => {
     if (!employees || !user) return;
@@ -97,11 +126,8 @@ export default function DisplayPage() {
         if (!winnerData) return;
 
         const winnerRef = doc(db, 'employees', result.winnerId);
-        
-        // 1. Update employee status
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
 
-        // 2. Record the win
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -113,7 +139,6 @@ export default function DisplayPage() {
           prizeRank: 'Employee Award 2025'
         }, { merge: true });
 
-        // 3. Update game state to stop spinning
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
           currentWinnerId: result.winnerId,
@@ -128,7 +153,6 @@ export default function DisplayPage() {
         updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       }
     } catch (error) {
-      console.error("Failed to process winner:", error);
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
     }
   }, [employees, db, gameStateRef, toast, user]);
@@ -142,16 +166,6 @@ export default function DisplayPage() {
       return () => clearTimeout(timer);
     }
   }, [gameState?.isSpinning, handleProcessWinner]);
-
-  // Notify when VIP connects
-  useEffect(() => {
-    if (gameState?.activeVip && gameState.lastVipConnection > (Date.now() - 5000)) {
-      toast({
-        title: "VIP Connected!",
-        description: `${gameState.activeVip} is ready to spin!`,
-      });
-    }
-  }, [gameState?.activeVip, gameState?.lastVipConnection, toast]);
 
   if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse">Initializing Gala Experience...</div>;
 
@@ -170,11 +184,22 @@ export default function DisplayPage() {
             <p className="text-primary font-medium tracking-widest uppercase text-xs opacity-80">MytelPay Interactive Lucky Draw</p>
           </div>
         </div>
-        <div className="text-right">
-          <div className="text-sm text-muted-foreground uppercase tracking-widest">VIP Remote Status</div>
-          <div className="flex items-center gap-2 justify-end">
-             <div className={`w-3 h-3 rounded-full ${gameState.activeVip ? 'bg-green-500 shadow-[0_0_10px_green]' : 'bg-gray-700'}`} />
-             <span className="font-bold">{gameState.activeVip || 'Waiting for VIP...'}</span>
+        <div className="flex items-center gap-8">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={handleReset}
+            className="border-primary/20 hover:bg-primary/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
+          >
+            <RefreshCcw className="w-4 h-4 mr-2" />
+            Reset Session
+          </Button>
+          <div className="text-right">
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">VIP Remote Status</div>
+            <div className="flex items-center gap-2 justify-end">
+               <div className={`w-3 h-3 rounded-full ${gameState.activeVip ? 'bg-green-500 shadow-[0_0_10px_green]' : 'bg-gray-700'}`} />
+               <span className="font-bold">{gameState.activeVip || 'Waiting for VIP...'}</span>
+            </div>
           </div>
         </div>
       </header>
