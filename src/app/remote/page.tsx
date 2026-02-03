@@ -48,7 +48,7 @@ function RemoteContent() {
   const totalAwardCapacity = useMemo(() => prizes?.reduce((acc, p) => acc + (p.quantity || 0), 0) || 0, [prizes]);
   const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
 
-  // Sync state with actual Firestore
+  // Sync state with actual Firestore. Lock SPIN if spinning, winner picked, or result showing.
   useEffect(() => {
     if (gameState?.isSpinning || !!gameState?.currentWinnerId || gameState?.showResult) {
       setIsOptimisticSpinning(true);
@@ -102,9 +102,12 @@ function RemoteContent() {
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-primary/40" />
               <Input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 placeholder="Official ID"
                 value={vipIdInput}
-                onChange={(e) => setVipIdInput(e.target.value)}
+                onChange={(e) => setVipIdInput(e.target.value.replace(/[^0-9]/g, ''))}
                 className="bg-white/5 border-white/10 h-16 pl-14 text-xl font-bold rounded-2xl focus:ring-primary"
               />
             </div>
@@ -137,25 +140,25 @@ function RemoteContent() {
       <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md relative z-10">
         <AnimatePresence mode="wait">
           {isGalaComplete ? (
-            <motion.div key="complete" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center p-12 bg-card/60 backdrop-blur-2xl rounded-[4rem] border-2 border-secondary/40 flex flex-col items-center shadow-2xl">
+            <motion.div key="complete" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center p-12 bg-card/60 backdrop-blur-2xl rounded-[4rem] border-2 border-secondary/40 flex flex-col items-center shadow-2xl w-full">
               <CheckCircle2 className="w-24 h-24 text-secondary mb-8 drop-shadow-[0_0_20px_rgba(255,215,0,0.5)]" />
-              <h2 className="text-3xl font-black text-white italic uppercase mb-3">Ceremony Over</h2>
-              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-[0.3em] opacity-60">All awards have been successfully presented</p>
+              <h2 className="text-3xl font-black text-white italic uppercase mb-3 text-center">Ceremony Over</h2>
+              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-[0.3em] opacity-60 text-center">All awards have been successfully presented</p>
             </motion.div>
           ) : isOptimisticSpinning ? (
-            <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center">
+            <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center w-full">
               <div className="relative w-64 h-64 flex items-center justify-center mb-10">
                 <Loader2 className="w-full h-full text-primary animate-spin opacity-20" />
                 <div className="absolute inset-0 border-8 border-primary border-t-transparent rounded-full animate-spin" />
                 <div className="absolute inset-4 border-4 border-secondary/40 border-b-transparent rounded-full animate-[spin_3s_linear_infinite]" />
                 <Sparkles className="absolute w-20 h-20 text-secondary animate-pulse" />
               </div>
-              <div className="space-y-4">
-                <div className="text-primary text-5xl font-black italic uppercase animate-pulse drop-shadow-[0_0_20px_rgba(237,0,140,0.6)]">
+              <div className="space-y-4 w-full flex flex-col items-center">
+                <div className="text-primary text-5xl font-black italic uppercase animate-pulse drop-shadow-[0_0_20px_rgba(237,0,140,0.6)] text-center">
                   {gameState?.showResult ? 'Winner Found!' : 'Spinning...'}
                 </div>
                 <div className="px-8 py-2 bg-white/5 rounded-full inline-block">
-                  <p className="text-[10px] text-muted-foreground uppercase font-black tracking-[0.5em]">Controller Locked</p>
+                  <p className="text-[10px] text-muted-foreground uppercase font-black tracking-[0.5em] text-center">Controller Locked</p>
                 </div>
               </div>
             </motion.div>
@@ -170,19 +173,19 @@ function RemoteContent() {
               <div className="absolute inset-[-15px] rounded-full border-2 border-primary/20 animate-ping" />
               <div className="absolute inset-[-30px] rounded-full border border-primary/10 animate-[ping_3s_infinite]" />
               <div className="absolute inset-0 rounded-full bg-gradient-to-br from-white/20 to-transparent opacity-50" />
-              <span className="text-6xl italic tracking-tighter drop-shadow-lg group-active:scale-95 transition-transform">SPIN</span>
-              <span className="text-[11px] uppercase tracking-[0.4em] mt-6 opacity-60 font-black">Release Signal</span>
+              <span className="text-6xl italic tracking-tighter drop-shadow-lg group-active:scale-95 transition-transform text-center">SPIN</span>
+              <span className="text-[11px] uppercase tracking-[0.4em] mt-6 opacity-60 font-black text-center">Release Signal</span>
             </motion.button>
           )}
         </AnimatePresence>
       </div>
 
-      <div className="mt-auto py-12 text-center flex flex-col items-center z-10 w-full">
+      <div className="mt-auto py-12 text-center flex flex-col items-center z-10 w-full justify-center">
          <div className="flex items-center gap-3 px-6 py-3 bg-white/5 rounded-full border border-white/10 backdrop-blur-xl">
             <div className={`w-3 h-3 rounded-full shadow-[0_0_10px_currentColor] ${gameState ? 'bg-green-500 text-green-500 animate-pulse' : 'bg-red-500 text-red-500'}`} />
             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Gala Uplink: {gameState ? 'ACTIVE' : 'OFFLINE'}</span>
          </div>
-         <p className="text-[8px] text-white/20 uppercase font-black tracking-[0.3em] mt-6 italic">MytelPay 2025 • Year-End Review</p>
+         <p className="text-[8px] text-white/20 uppercase font-black tracking-[0.3em] mt-6 italic text-center">MytelPay 2025 • Year-End Review</p>
       </div>
 
       {/* Background Decor */}
