@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, X, CheckCircle2, Trophy, Coins, Clock } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Coins, CheckCircle2 } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
 import { employees as rawEmployees } from './employees';
@@ -76,7 +76,10 @@ export default function DisplayPage() {
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
   const [countdown, setCountdown] = useState(0);
   
+  // Guard references to prevent double processing and double dialogs
   const isProcessingRef = useRef(false);
+  const selectionTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const winnerDialogTriggeredRef = useRef<string | null>(null);
   const hasResetStaleState = useRef(false);
   const employeesRefInternal = useRef<Employee[]>([]);
 
@@ -122,7 +125,7 @@ export default function DisplayPage() {
     }
   }, [employees]);
 
-  // Handle countdown logic
+  // Handle countdown logic for the popup button
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (showWinnerDialog && countdown > 0) {
@@ -199,7 +202,7 @@ export default function DisplayPage() {
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, currentPrizeTier]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, currentPrizeTier, spinParticipants.length]);
 
   const carouselEmployees = useMemo(() => {
     if (spinParticipants.length > 0) return spinParticipants;
@@ -227,6 +230,7 @@ export default function DisplayPage() {
       setSpinParticipants([]);
       setShowWinnerDialog(false);
       isProcessingRef.current = false;
+      winnerDialogTriggeredRef.current = null;
       toast({ title: "Session Reset", description: "Awards history cleared." });
     } catch (err) {
       toast({ variant: "destructive", title: "Reset Failed" });
@@ -270,7 +274,7 @@ export default function DisplayPage() {
 
       const winnerData = participants.find(e => e.id === winnerId);
       if (winnerId && winnerData) {
-        // Final sanity check on winner availability
+        // Final sanity check before writing: ensure someone else didn't beat us in the last few ms
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -298,36 +302,41 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, user, spinParticipants, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, totalWinnersCount, totalAwardCapacity]);
+  }, [db, gameStateRef, spinParticipants, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, totalWinnersCount, totalAwardCapacity]);
 
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
-      const processTimer = setTimeout(() => {
-        handleProcessWinner();
-      }, 4000);
-
-      const safetyTimer = setTimeout(() => {
-        if (isProcessingRef.current && !gameState?.currentWinnerId) {
-          updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-          isProcessingRef.current = false;
-        }
-      }, 15000);
-
-      return () => {
-        clearTimeout(processTimer);
-        clearTimeout(safetyTimer);
-      };
+      if (!selectionTimerRef.current) {
+        selectionTimerRef.current = setTimeout(() => {
+          handleProcessWinner();
+          selectionTimerRef.current = null;
+        }, 4000);
+      }
+    } else {
+      if (selectionTimerRef.current) {
+        clearTimeout(selectionTimerRef.current);
+        selectionTimerRef.current = null;
+      }
     }
+
+    return () => {
+      if (selectionTimerRef.current) {
+        clearTimeout(selectionTimerRef.current);
+        selectionTimerRef.current = null;
+      }
+    };
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner]);
 
   const handleSpinFinish = useCallback(() => {
-    if (gameState?.currentWinnerId && !showWinnerDialog) {
+    // Critical: Ensure dialog is only triggered once per unique winnerId
+    if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== gameState.currentWinnerId) {
+      winnerDialogTriggeredRef.current = gameState.currentWinnerId;
       setCountdown(5);
       setShowWinnerDialog(true);
       // Disable remote by setting showResult to true
       updateDocumentNonBlocking(gameStateRef, { showResult: true, lastUpdate: Date.now() });
     }
-  }, [gameState?.currentWinnerId, gameStateRef, showWinnerDialog]);
+  }, [gameState?.currentWinnerId, gameStateRef]);
 
   const closeWinnerDialog = () => {
     if (countdown > 0) return;
@@ -341,6 +350,8 @@ export default function DisplayPage() {
     });
     setSpinParticipants([]);
     isProcessingRef.current = false;
+    // winnerDialogTriggeredRef is NOT reset here so we don't re-trigger for the same ID
+    // It will be reset on handleReset or when a new spin starts (managed by winnerId change)
   };
 
   const currentWinnerHistory = useMemo(() => {
@@ -424,7 +435,7 @@ export default function DisplayPage() {
         <div className="flex-1 overflow-hidden whitespace-nowrap"><div className="inline-block animate-marquee">TOGETHER! • MYTELPAY GALA NIGHT 2025 • CELEBRATING SUCCESS • PAY IT YOUR WAY • </div></div>
       </footer>
 
-      {/* WINNER DIALOG - STRICT ACCESSIBILITY AND UI LOCK */}
+      {/* WINNER DIALOG - STRICT ACCESSIBILITY AND SINGLETON LOCK */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button[aria-label='Close']]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">

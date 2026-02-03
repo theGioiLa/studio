@@ -23,7 +23,7 @@ interface SlotMachineProps {
 export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotMachineProps) {
   const [scrollX, setScrollX] = useState(0);
   const [randomOffset, setRandomOffset] = useState(0);
-  const [finishedForId, setFinishedForId] = useState<string | null>(null);
+  const finishedForIdRef = useRef<string | null>(null);
   const [computedTargetX, setComputedTargetX] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const itemWidth = 280; 
@@ -35,7 +35,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   useEffect(() => {
     if (isSpinning) {
       setRandomOffset((Math.random() - 0.5) * 60);
-      setFinishedForId(null);
+      finishedForIdRef.current = null;
       setComputedTargetX(null);
     }
   }, [isSpinning]);
@@ -76,13 +76,14 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
             animationFrame = requestAnimationFrame(animate);
           } else {
             setScrollX(targetX!);
-            if (onFinish && finishedForId !== winnerId) {
-              setFinishedForId(winnerId);
-              setTimeout(onFinish, 100);
+            // CRITICAL: Use ref to ensure onFinish is only called once per winner
+            if (onFinish && finishedForIdRef.current !== winnerId) {
+              finishedForIdRef.current = winnerId;
+              onFinish();
             }
           }
-        } else if (onFinish && finishedForId !== 'no-winner') {
-           setFinishedForId('no-winner');
+        } else if (onFinish && finishedForIdRef.current !== 'no-winner') {
+           finishedForIdRef.current = 'no-winner';
            onFinish();
         }
       }
@@ -90,7 +91,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
     animationFrame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrame);
-  }, [isSpinning, winnerId, employees, itemWidth, scrollX, randomOffset, onFinish, finishedForId, computedTargetX]);
+  }, [isSpinning, winnerId, employees, itemWidth, scrollX, randomOffset, onFinish, computedTargetX]);
 
   return (
     <div className="relative w-full h-[480px] overflow-hidden flex items-center">
