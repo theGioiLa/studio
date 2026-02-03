@@ -8,12 +8,11 @@ import {
   useCollection,
   useMemoFirebase, 
   updateDocumentNonBlocking,
-  setDocumentNonBlocking,
   useAuth,
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { Trophy, RefreshCw, ArrowLeft, Lock, Key, AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -28,7 +27,6 @@ const AUTHORIZED_VIPS = [
   { id: 'vip003', name: 'Partner Guest', role: 'vip' },
 ];
 
-const SPIN_LIMIT = 2;
 const GLOBAL_WINNER_LIMIT = 15;
 
 function RemoteContent() {
@@ -50,28 +48,21 @@ function RemoteContent() {
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
   
-  const vipUsageRef = useMemoFirebase(() => 
-    loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null
-  , [db, loggedInVip]);
-
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees } = useCollection(employeesRef);
   const { data: allWinners } = useCollection(winnersQuery);
-  const { data: usageData } = useDoc(vipUsageRef);
 
   const totalWinnersCount = allWinners?.length || 0;
   const isGalaComplete = totalWinnersCount >= GLOBAL_WINNER_LIMIT;
-  const spinsUsed = usageData?.spinCount || 0;
-  const isVipLimitReached = loggedInVip?.role !== 'admin' && spinsUsed >= SPIN_LIMIT;
   
-  const isSpinDisabled = isGalaComplete || isVipLimitReached;
+  const isSpinDisabled = isGalaComplete;
 
   const winnerInfo = useMemo(() => {
     if (!gameState?.currentWinnerId || !gameState?.showResult || !employees) return null;
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, gameState?.showResult, employees]);
 
-  // When a VIP logs in, reset the "stage" to idle to prevent accidental auto-spins
+  // When a VIP logs in, ensure the stage is clean
   useEffect(() => {
     if (!user || !loggedInVip) return;
     updateDocumentNonBlocking(gameStateRef, {
@@ -100,14 +91,6 @@ function RemoteContent() {
     
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate(200);
-    }
-
-    // Increment Usage
-    if (vipUsageRef) {
-      setDocumentNonBlocking(vipUsageRef, {
-        id: loggedInVip.id,
-        spinCount: spinsUsed + 1
-      }, { merge: true });
     }
 
     updateDocumentNonBlocking(gameStateRef, {
@@ -181,7 +164,7 @@ function RemoteContent() {
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
             <span className="text-primary font-black uppercase tracking-widest text-[10px]">
-              {loggedInVip.role === 'admin' ? 'Unlimited Admin Access' : `VIP Guest • ${SPIN_LIMIT - spinsUsed} Spins Left`}
+              Authorized VIP Controller
             </span>
           </div>
           <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {loggedInVip.name}</h1>
@@ -251,7 +234,7 @@ function RemoteContent() {
               >
                 <RefreshCw className="w-6 h-6" />
                 <span className="italic uppercase tracking-widest text-sm">
-                  {isGalaComplete ? 'EVENT COMPLETE' : isVipLimitReached ? 'NO SPINS LEFT' : 'START NEXT SPIN'}
+                  {isGalaComplete ? 'EVENT COMPLETE' : 'START NEXT SPIN'}
                 </span>
               </button>
             </motion.div>
@@ -269,9 +252,9 @@ function RemoteContent() {
                 className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_60px_rgba(237,0,140,0.6)] active:scale-90 transition-all relative group disabled:opacity-50 disabled:grayscale"
               >
                 {!isSpinDisabled && <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />}
-                <span className="tracking-tighter italic">{isGalaComplete ? 'END' : isVipLimitReached ? 'DONE' : 'SPIN'}</span>
+                <span className="tracking-tighter italic">{isGalaComplete ? 'END' : 'SPIN'}</span>
                 <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4 text-center px-4">
-                  {isGalaComplete ? 'ALL AWARDS GIVEN' : isVipLimitReached ? 'LIMIT REACHED' : 'TAP TO START'}
+                  {isGalaComplete ? 'ALL AWARDS GIVEN' : 'TAP TO START'}
                 </span>
               </button>
               <div className="mt-8 text-white/40 text-[10px] font-black uppercase tracking-[0.5em]">
