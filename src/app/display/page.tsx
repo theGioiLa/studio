@@ -122,11 +122,6 @@ export default function DisplayPage() {
     }
   }, [employees]);
 
-  const winningEmployee = useMemo(() => {
-    if (!gameState?.currentWinnerId || !employees) return null;
-    return employees.find(e => e.id === gameState.currentWinnerId);
-  }, [gameState?.currentWinnerId, employees]);
-
   // Handle stale spinning state on mount
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
@@ -189,7 +184,7 @@ export default function DisplayPage() {
         : available;
 
       const finalPool = pool.length > 0 ? pool : available;
-      if (finalPool.length > 0) setSpinParticipants(finalPool);
+      setSpinParticipants(finalPool);
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
     }
@@ -233,15 +228,14 @@ export default function DisplayPage() {
   const handleProcessWinner = useCallback(async () => {
     if (!user || isProcessingRef.current) return;
     if (gameState?.currentWinnerId) return; 
-    if (!gameState?.isSpinning) return; 
     
-    if (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate) return;
-    
+    // Safety check: ensure we are actually in spinning mode
+    if (!gameState?.isSpinning) return;
+
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
     if (participants.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      toast({ variant: "destructive", title: "No Available Winners", description: "All eligible participants have already won." });
       return;
     }
     
@@ -249,15 +243,15 @@ export default function DisplayPage() {
     lastProcessedSpinRef.current = gameState?.lastUpdate || null;
 
     try {
-      // AI Selection with a timeout/race to ensure it doesn't spin forever
+      // AI Selection with a strict timeout to avoid infinite spins
       const aiPromise = selectWinner({ employees: participants });
       const timeoutPromise = new Promise<{winnerId?: string}>((resolve) => setTimeout(() => resolve({}), 5000));
       
       const result = await Promise.race([aiPromise, timeoutPromise]);
       
-      // Fallback to purely random if AI timed out
       let winnerId = result.winnerId;
       if (!winnerId) {
+        // Fallback to pure random if AI takes too long
         const randomIndex = Math.floor(Math.random() * participants.length);
         winnerId = participants[randomIndex].id;
       }
@@ -285,20 +279,17 @@ export default function DisplayPage() {
           currentWinnerId: winnerId, 
           lastUpdate: Date.now() 
         });
-      } else {
-        updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-        isProcessingRef.current = false;
       }
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, toast]);
+  }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier]);
 
   // Timing logic for the spin process
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
-      // Initial suspense delay (decreased for faster feedback)
+      // Short dramatic delay before determining winner (3-4 seconds)
       const processTimer = setTimeout(() => {
         handleProcessWinner();
       }, 4000);
@@ -306,10 +297,8 @@ export default function DisplayPage() {
       // Hard safety cap: 15 seconds max spinning
       const safetyTimer = setTimeout(() => {
         if (isProcessingRef.current && !gameState?.currentWinnerId) {
-          // If still processing after 15s, something is stuck
           updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
           isProcessingRef.current = false;
-          toast({ variant: "destructive", title: "Spin Timeout", description: "The system took too long. Please try again." });
         }
       }, 15000);
 
@@ -318,7 +307,7 @@ export default function DisplayPage() {
         clearTimeout(safetyTimer);
       };
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner, gameStateRef, toast]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner, gameStateRef]);
 
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && !showWinnerDialog) {
@@ -371,7 +360,16 @@ export default function DisplayPage() {
             <AlertDialogTrigger asChild>
               <Button variant="outline" size="sm" disabled={isResetting} className="border-primary/20 text-[10px] font-bold uppercase h-10"><RefreshCcw className={`w-3 h-3 mr-2 ${isResetting ? 'animate-spin' : ''}`} />Reset</Button>
             </AlertDialogTrigger>
-            <AlertDialogContent className="bg-card border-primary/20"><AlertDialogHeader><AlertDialogTitle className="text-primary">Confirm Reset</AlertDialogTitle><AlertDialogDescription>Clear winner history and re-sync?</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleReset}>Reset</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+            <AlertDialogContent className="bg-card border-primary/20">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-primary">Confirm Reset</AlertDialogTitle>
+                <AlertDialogDescription>Clear winner history and re-sync?</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleReset}>Reset</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
           </AlertDialog>
         </div>
       </header>
@@ -432,15 +430,15 @@ export default function DisplayPage() {
                  </div>
                )}
             </div>
-            {winningEmployee && (
-              <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center">
                 <div className="relative w-56 h-56 rounded-[2.5rem] overflow-hidden border-8 border-primary/50 shadow-2xl mb-6">
-                  <Image src={winningEmployee.chibiImageUrl || winningEmployee.imageUrl} alt={winningEmployee.name} fill className="object-cover" />
+                  {winners && winners[0] && (
+                    <Image src={winners[0].chibiImageUrl || winners[0].imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
+                  )}
                 </div>
-                <h2 className="text-4xl font-black text-gold uppercase italic mb-1">{winningEmployee.name}</h2>
-                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{winningEmployee.department} • {winningEmployee.title}</p>
-              </div>
-            )}
+                <h2 className="text-4xl font-black text-gold uppercase italic mb-1">{winners && winners[0]?.name}</h2>
+                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{winners && winners[0]?.department} • {winners && winners[0]?.title}</p>
+            </div>
             <div className="mt-10 w-full"><Button onClick={closeWinnerDialog} className="w-full h-16 text-xl font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl">Continue Celebration</Button></div>
           </div>
         </DialogContent>
@@ -456,3 +454,4 @@ export default function DisplayPage() {
     </div>
   );
 }
+
