@@ -21,7 +21,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
 import { RefreshCcw, Home, Clock, Trophy, Coins, CheckCircle2, Users } from 'lucide-react';
-import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
 import { employees as rawEmployees } from './employees';
 import {
@@ -72,7 +71,6 @@ export default function DisplayPage() {
   const { toast } = useToast();
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
-  const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
   const [countdown, setCountdown] = useState(0);
   
   // Guard references to prevent double processing and double dialogs
@@ -100,7 +98,8 @@ export default function DisplayPage() {
 
   const totalWinnersCount = winners?.length || 0;
   const totalParticipantsCount = employees?.length || 0;
-  const availableCount = employees?.filter(e => e.status === 'available').length || 0;
+  const availableEmployees = useMemo(() => employees?.filter(e => e.status === 'available') || [], [employees]);
+  const availableCount = availableEmployees.length;
   
   const totalAwardCapacity = useMemo(() => {
     if (!prizes) return 0;
@@ -189,27 +188,6 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, db, gameStateRef, gameState, prizes]);
 
-  // Participant pool
-  useEffect(() => {
-    if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
-      const available = employees.filter(e => e.status === 'available');
-      const whitelist = currentPrizeTier?.eligibleEmployeeIds || [];
-      const pool = whitelist.length > 0 
-        ? available.filter(e => whitelist.includes(e.id))
-        : available;
-
-      const finalPool = pool.length > 0 ? pool : available;
-      setSpinParticipants(finalPool);
-    } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
-      setSpinParticipants([]);
-    }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, currentPrizeTier, spinParticipants.length]);
-
-  const carouselEmployees = useMemo(() => {
-    if (spinParticipants.length > 0) return spinParticipants;
-    return employees?.filter(e => e.status === 'available') || [];
-  }, [spinParticipants, employees]);
-
   const handleReset = useCallback(async () => {
     if (!user) return;
     setIsResetting(true);
@@ -228,7 +206,6 @@ export default function DisplayPage() {
         activeVip: '', 
         lastUpdate: Date.now() 
       });
-      setSpinParticipants([]);
       setShowWinnerDialog(false);
       processingLockRef.current = false;
       winnerDialogTriggeredRef.current = null;
@@ -248,46 +225,49 @@ export default function DisplayPage() {
     }
     
     processingLockRef.current = true;
-    const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
-    if (participants.length === 0) {
+    // Logic selection: 
+    // 1. Get all available employees
+    // 2. Check whitelist for current prize tier
+    // 3. Filter available employees by whitelist if whitelist is not empty
+    const availablePool = employeesRefInternal.current.filter(e => e.status === 'available');
+    if (availablePool.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       processingLockRef.current = false;
       return;
     }
 
-    try {
-      const aiPromise = selectWinner({ employees: participants });
-      const timeoutPromise = new Promise<{winnerId?: string}>((resolve) => setTimeout(() => resolve({}), 5000));
-      const result = await Promise.race([aiPromise, timeoutPromise]);
-      
-      let winnerId = result.winnerId;
-      if (!winnerId) {
-        const randomIndex = Math.floor(Math.random() * participants.length);
-        winnerId = participants[randomIndex].id;
-      }
+    const whitelist = currentPrizeTier?.eligibleEmployeeIds || [];
+    let eligiblePool = availablePool;
 
-      if (winnerId) {
-        // Double check winner status one more time before committing
-        updateDocumentNonBlocking(gameStateRef, { 
-          isSpinning: false, 
-          currentWinnerId: winnerId, 
-          lastUpdate: Date.now() 
-        });
-      }
-    } catch (error) {
-      updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      processingLockRef.current = false;
+    if (whitelist.length > 0) {
+      eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, totalWinnersCount, totalAwardCapacity, spinParticipants, gameStateRef]);
 
+    // Fallback: if whitelist has no available people, use all available people
+    if (eligiblePool.length === 0) {
+      eligiblePool = availablePool;
+    }
+
+    const randomIndex = Math.floor(Math.random() * eligiblePool.length);
+    const selectedWinnerId = eligiblePool[randomIndex].id;
+
+    // COMMIT: stop spinning and set winner
+    updateDocumentNonBlocking(gameStateRef, { 
+      isSpinning: false, 
+      currentWinnerId: selectedWinnerId, 
+      lastUpdate: Date.now() 
+    });
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, totalWinnersCount, totalAwardCapacity, currentPrizeTier, gameStateRef]);
+
+  // Spin timer: starts when isSpinning becomes true and currentWinnerId is empty
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       if (!selectionTimerRef.current) {
         selectionTimerRef.current = setTimeout(() => {
           handleProcessWinner();
           selectionTimerRef.current = null;
-        }, 4000);
+        }, 4000); // Wait 4 seconds for drama, total max spin ~8s
       }
     } else {
       if (selectionTimerRef.current) {
@@ -316,7 +296,7 @@ export default function DisplayPage() {
     const winnerData = employees?.find(e => e.id === winnerId);
 
     if (winnerId && winnerData) {
-      // COMMIT phase: Add to Hall of Fame and update employee status
+      // COMMIT to Hall of Fame
       const winnerHistoryRef = doc(collection(db, 'winners'));
       setDocumentNonBlocking(winnerHistoryRef, {
         id: winnerHistoryRef.id,
@@ -343,7 +323,6 @@ export default function DisplayPage() {
       triggerBy: '', 
       lastUpdate: Date.now() 
     });
-    setSpinParticipants([]);
     processingLockRef.current = false;
   };
 
@@ -396,7 +375,7 @@ export default function DisplayPage() {
         <section className="flex-1 relative flex flex-col justify-center items-center overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent pointer-events-none" />
           <div className="w-full max-w-6xl px-4">
-            <SlotMachine employees={carouselEmployees} isSpinning={gameState.isSpinning} winnerId={gameState.currentWinnerId} onFinish={handleSpinFinish} />
+            <SlotMachine employees={availableEmployees} isSpinning={gameState.isSpinning} winnerId={gameState.currentWinnerId} onFinish={handleSpinFinish} />
           </div>
           <div className="mt-8 text-center z-10">
              {isGalaComplete ? (
@@ -447,9 +426,8 @@ export default function DisplayPage() {
         <div className="flex-1 overflow-hidden whitespace-nowrap"><div className="inline-block animate-marquee">TOGETHER! • MYTELPAY GALA NIGHT 2025 • CELEBRATING SUCCESS • PAY IT YOUR WAY • </div></div>
       </footer>
 
-      {/* WINNER DIALOG - Only one instance to prevent duplicate popups */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button[aria-label='Close']]:hidden">
+        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
             <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
             <DialogDescription className="text-white/60 text-center font-bold">A new winner has been selected from the awards pool.</DialogDescription>

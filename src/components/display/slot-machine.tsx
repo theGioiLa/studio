@@ -29,9 +29,13 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   
   const itemWidth = 280; 
   
-  const repeatedEmployees = employees.length > 0 
-    ? [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees]
-    : [];
+  // Use a repeated list for a smoother visual carousel effect
+  const repeatedEmployees = useMemo(() => {
+    if (employees.length === 0) return [];
+    // Repeat enough times to fill a long distance
+    const repeats = Math.max(10, Math.ceil(30000 / (employees.length * itemWidth)));
+    return Array(repeats).fill(employees).flat();
+  }, [employees]);
   
   useEffect(() => {
     if (isSpinning) {
@@ -48,7 +52,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
     const animate = () => {
       if (isSpinning) {
         // Constant high-speed spin
-        scrollRef.current -= 95; 
+        scrollRef.current -= 100; 
         if (scrollRef.current < -(totalSetWidth * 5)) {
           scrollRef.current += totalSetWidth;
         }
@@ -60,6 +64,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         if (winnerIndex !== -1) {
           if (targetXRef.current === null) {
             const currentPosIndex = Math.abs(scrollRef.current) / itemWidth;
+            // Find a target set that is ahead of current position
             const targetSet = Math.ceil(currentPosIndex / employees.length) + 1;
             targetXRef.current = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffsetRef.current );
           }
@@ -67,21 +72,22 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           const diff = targetXRef.current! - scrollRef.current;
           if (Math.abs(diff) > 1) {
             // Smooth easing into the target
-            scrollRef.current += diff * 0.15; 
+            scrollRef.current += diff * 0.12; 
             setScrollX(scrollRef.current);
             animationFrameRef.current = requestAnimationFrame(animate);
           } else {
             scrollRef.current = targetXRef.current!;
             setScrollX(scrollRef.current);
-            // Ensure onFinish is only called once per winnerId
+            // Ensure onFinish is only called once per winnerId using ref
             if (onFinish && finishedForIdRef.current !== winnerId) {
               finishedForIdRef.current = winnerId;
               onFinish();
             }
           }
         } else {
-           if (onFinish && finishedForIdRef.current !== 'no-winner') {
-             finishedForIdRef.current = 'no-winner';
+           // Fallback if winnerId exists but not in list
+           if (onFinish && finishedForIdRef.current !== 'error') {
+             finishedForIdRef.current = 'error';
              onFinish();
            }
         }
@@ -176,3 +182,5 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
     </div>
   );
 }
+
+import { useMemo } from 'react';
