@@ -9,7 +9,6 @@ import {
   useMemoFirebase,
   setDocumentNonBlocking,
   deleteDocumentNonBlocking,
-  updateDocumentNonBlocking,
   useAuth,
   useUser,
   initiateAnonymousSignIn
@@ -36,16 +35,13 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ArrowLeft, 
   UserPlus, 
   Trash2, 
   Edit2, 
   Users, 
-  ShieldCheck, 
   Search, 
-  Crown, 
   Lock, 
   Key, 
   Image as ImageIcon, 
@@ -270,7 +266,6 @@ export default function AdminPage() {
   const toggleRoleSelection = (role: string, roleEmps: Employee[]) => {
     const currentList = newPrize.eligibleEmployeeIds || [];
     const roleIds = roleEmps.map(e => e.id);
-    
     const areAllSelected = roleIds.every(id => currentList.includes(id));
 
     if (areAllSelected) {
@@ -319,7 +314,12 @@ export default function AdminPage() {
           <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
-              <Input placeholder="Enter Super Admin ID" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" />
+              <Input 
+                placeholder="Enter Super Admin ID" 
+                value={adminIdInput} 
+                onChange={(e) => setAdminIdInput(e.target.value)} 
+                className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" 
+              />
             </div>
             {loginError && <div className="text-destructive text-xs font-bold uppercase tracking-widest">{loginError}</div>}
             <Button type="submit" className="w-full h-14 text-lg font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest">Unlock System</Button>
@@ -383,7 +383,7 @@ export default function AdminPage() {
               </Button>
             </div>
 
-            <div className="bg-card/40 backdrop-blur-xl rounded-3xl border border-white/5 overflow-hidden overflow-x-auto">
+            <div className="bg-card/40 backdrop-blur-xl rounded-3xl border border-white/5 overflow-hidden">
               <Table>
                 <TableHeader className="bg-white/5 border-b border-white/5">
                   <TableRow className="hover:bg-transparent">
@@ -481,10 +481,10 @@ export default function AdminPage() {
       {/* Employee Dialog */}
       <Dialog open={isEmpDialogOpen} onOpenChange={setIsEmpDialogOpen}>
         <DialogContent className="bg-card border-white/10 text-white sm:max-w-[600px] overflow-hidden flex flex-col p-0 max-h-[90vh]">
-          <DialogHeader className="p-6 border-b border-white/5">
+          <DialogHeader className="p-6 border-b border-white/5 shrink-0">
             <DialogTitle className="text-2xl font-black italic uppercase text-primary">{editingEmployee ? 'Update Member' : 'New Participant'}</DialogTitle>
           </DialogHeader>
-          <ScrollArea className="flex-1 p-6">
+          <div className="flex-1 overflow-y-auto p-6">
             <div className="grid gap-6 py-4">
               <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
                 <div className="grid gap-2">
@@ -542,8 +542,8 @@ export default function AdminPage() {
                 </div>
               </div>
             </div>
-          </ScrollArea>
-          <DialogFooter className="p-6 border-t border-white/5">
+          </div>
+          <DialogFooter className="p-6 border-t border-white/5 shrink-0">
             <Button onClick={handleSaveEmployee} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">Save Member</Button>
           </DialogFooter>
         </DialogContent>
@@ -556,7 +556,7 @@ export default function AdminPage() {
             <DialogTitle className="text-2xl font-black italic uppercase text-secondary">Manage Prize Tier</DialogTitle>
           </div>
           
-          <ScrollArea className="flex-1">
+          <div className="flex-1 overflow-y-auto">
             <div className="p-6 space-y-8">
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
@@ -670,7 +670,7 @@ export default function AdminPage() {
                 <p className="text-[9px] text-white/30 italic pb-4">Tip: If no participants are selected for a prize, everyone will be eligible by default.</p>
               </div>
             </div>
-          </ScrollArea>
+          </div>
 
           <div className="p-6 border-t border-white/5 bg-card shrink-0">
             <Button onClick={handleSavePrize} className="w-full bg-secondary text-black font-black uppercase italic tracking-widest h-14 rounded-2xl glow-gold">
