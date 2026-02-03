@@ -247,7 +247,7 @@ export default function DisplayPage() {
     <div className="h-screen bg-background text-foreground flex flex-col overflow-hidden">
       <Toaster />
       <header className="px-8 py-4 flex justify-between items-center border-b border-white/5 bg-black/60 backdrop-blur-3xl z-40 shrink-0">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 w-[300px]">
           <div className="w-12 h-12 relative">
             <div className="absolute inset-0 bg-primary rounded-full blur-xl opacity-30 animate-pulse" />
             <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary bg-black text-xl shadow-[0_0_20px_rgba(237,0,140,0.5)]">M</div>
@@ -257,7 +257,24 @@ export default function DisplayPage() {
             <p className="text-secondary font-bold tracking-[0.4em] uppercase text-[10px] mt-1">Ready to Spin</p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+
+        {/* Statistical Counters Moved to Center Header */}
+        <div className="flex items-center gap-8 px-8 py-2 bg-white/5 border border-white/10 rounded-full backdrop-blur-xl">
+          <div className="flex items-center gap-3 border-r border-white/10 pr-6">
+            <BarChart3 className="w-4 h-4 text-secondary" />
+            <span className="text-[11px] font-black uppercase tracking-widest text-white/60">
+              Awards: <span className="text-secondary font-bold text-sm ml-1">{totalWinnersCount} / {totalAwardCapacity}</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Users className="w-4 h-4 text-primary" />
+            <span className="text-[11px] font-black uppercase tracking-widest text-white/60">
+              Pool: <span className="text-white font-bold text-sm ml-1">{availableCount} / {totalParticipantsCount}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4 w-[300px] justify-end">
           <Link href="/"><Button variant="ghost" size="sm" className="text-white/60 hover:text-white h-10 px-4 text-[10px] font-bold uppercase"><Home className="w-3 h-3 mr-2" />Home</Button></Link>
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -308,24 +325,6 @@ export default function DisplayPage() {
                     </div>
                   )}
                 </div>
-
-                {/* Statistical Counters */}
-                <div className="flex flex-col items-center gap-4">
-                  <div className="flex items-center gap-4 px-6 py-3 bg-white/5 border border-white/10 rounded-full backdrop-blur-xl">
-                    <div className="flex items-center gap-2 border-r border-white/10 pr-4">
-                        <BarChart3 className="w-4 h-4 text-secondary" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
-                          Progress: <span className="text-secondary font-bold">{totalWinnersCount} / {totalAwardCapacity}</span> Awards
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-primary" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
-                          Opportunity Pool: <span className="text-white font-bold">{availableCount} / {totalParticipantsCount}</span>
-                        </span>
-                    </div>
-                  </div>
-                </div>
                </div>
              )}
           </div>
@@ -335,10 +334,12 @@ export default function DisplayPage() {
           <div className="p-8 border-b border-white/5 bg-black/40 flex justify-between items-center">
             <div>
               <h2 className="text-xl font-black italic uppercase text-gold flex items-center gap-3"><Trophy className="w-6 h-6 text-secondary" /> Hall of Fame</h2>
-              <p className="text-[9px] uppercase font-bold text-white/40 tracking-widest mt-1">Honoring our Award Winners</p>
+              <p className="text-[9px] uppercase font-bold text-white/40 tracking-widest mt-1">
+                {totalWinnersCount} / {totalParticipantsCount} Participants Won
+              </p>
             </div>
             <div className="px-4 py-2 bg-secondary/20 rounded-xl text-secondary text-sm font-black shadow-[inset_0_0_10px_rgba(255,215,0,0.2)]">
-              {totalWinnersCount} / {totalParticipantsCount}
+              {totalWinnersCount}
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
