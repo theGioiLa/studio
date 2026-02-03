@@ -3,82 +3,38 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * CLOUD FIRESTORE SECURITY RULES
-     *
-     * CORE PHILOSOPHY:
-     * This ruleset implements a Public Read / Authenticated Write model for the MytelPay Lucky Draw application.
-     * The design prioritizes real-time synchronization for the game state and carousel, allowing all users 
-     * (including anonymous/public) to view the game, while restricting state-changing operations to 
-     * authenticated administrative users (VIPs).
-     *
-     * DATA STRUCTURE:
-     * - /employees/{employeeId}: Global registry of participants.
-     * - /gameState/{gameStateId}: Centralized document for game synchronization (spinning state, mode).
-     * - /winners/{winnerId}: Publicly accessible history of winners for the leaderboard.
-     * - /vipUsage/{vipId}: Tracking for VIP spin limits.
-     *
-     * KEY SECURITY DECISIONS:
-     * - PUBLIC READ: Core display collections allow public 'get' and 'list'.
-     * - AUTHENTICATED WRITES: Writes are restricted to signed-in users.
-     * - VIP USAGE: Restricted to signed-in users for tracking spin limits.
+     * CLOUD FIRESTORE SECURITY RULES - GALA OPTIMIZED
+     * 
+     * This ruleset allows public read access for real-time synchronization on LED screens
+     * and restricts writes to authenticated users (including anonymous VIP guests).
      */
 
-    // --- Global Helper Functions ---
-
-    /**
-     * @description Checks if the request is from a signed-in user.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * @description Checks if a document exists and is not being deleted.
-     */
-    function exists(res) {
-      return res != null;
-    }
-
-    // --- Collection Rules ---
-
-    /**
-     * @description Rules for the Employee collection. Publicly readable for the carousel, writable by authorized staff.
-     */
+    // Participants list
     match /employees/{employeeId} {
-      allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.id == employeeId;
-      allow update: if isSignedIn() && exists(resource) && request.resource.data.id == resource.data.id;
-      allow delete: if isSignedIn() && exists(resource);
+      allow read: if true;
+      allow write: if isSignedIn();
     }
 
-    /**
-     * @description Rules for the GameState. Ensures real-time sync for the main display and remote controls.
-     */
+    // Real-time game state synchronization
     match /gameState/{gameStateId} {
-      allow get, list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && exists(resource);
-      allow delete: if isSignedIn() && exists(resource);
+      allow read: if true;
+      allow write: if isSignedIn();
     }
 
-    /**
-     * @description Rules for the Winners collection. Supports a public leaderboard with protected entry creation.
-     */
+    // Award history and leaderboard
     match /winners/{winnerId} {
-      allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.id == winnerId;
-      allow update: if isSignedIn() && exists(resource) && request.resource.data.id == resource.data.id;
-      allow delete: if isSignedIn() && exists(resource);
+      allow read: if true;
+      allow write: if isSignedIn();
     }
 
-    /**
-     * @description Rules for vipUsage. Tracks spins per VIP. 
-     * Restricted to signed-in users to protect usage data.
-     */
+    // VIP usage tracking
     match /vipUsage/{vipId} {
-      allow get: if isSignedIn();
-      allow create, update: if isSignedIn() && request.resource.data.id == vipId;
-      allow delete: if isSignedIn();
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
   }
 }

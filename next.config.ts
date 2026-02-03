@@ -9,7 +9,14 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
+    domains: ['s3.mytel.com.mm'],
     remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'https://s3.mytel.com.mm',
+        port: '',
+        pathname: '/**',
+      },
       {
         protocol: 'https',
         hostname: 'placehold.co',

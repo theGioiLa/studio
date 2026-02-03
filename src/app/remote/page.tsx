@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
@@ -87,26 +86,20 @@ function RemoteContent() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    // Case-insensitive check against authorized list
     const found = AUTHORIZED_VIPS.find(v => v.id.toLowerCase() === vipIdInput.toLowerCase());
     if (found) {
       setLoggedInVip(found);
       setLoginError('');
     } else {
-      setLoginError('Invalid VIP/VVIP ID. Please try your employee ID.');
+      setLoginError('Invalid VIP/VVIP ID. Please try your official employee ID.');
     }
   };
 
   const spinningRef = useRef(false);
 
   const handleSpin = () => {
-    if (spinningRef.current) return;
+    if (spinningRef.current || !user || !loggedInVip || isSpinDisabled) return;
     spinningRef.current = true;
-  
-    if (gameState?.isSpinning || !user || !loggedInVip || isSpinDisabled) {
-      spinningRef.current = false;
-      return;
-    }
   
     navigator.vibrate?.(200);
   
@@ -126,7 +119,7 @@ function RemoteContent() {
       );
     }
 
-    spinningRef.current = false;
+    setTimeout(() => { spinningRef.current = false; }, 1000);
   };
 
   const isCurrentlyBusy = gameState?.isSpinning || (gameState?.currentWinnerId && !gameState?.showResult);

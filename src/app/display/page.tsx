@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -15,7 +14,7 @@ import {
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { collection, doc, query, orderBy, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, query, orderBy, getDocs } from 'firebase/firestore';
 import { SlotMachine } from '@/components/display/slot-machine';
 import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
@@ -123,25 +122,23 @@ export default function DisplayPage() {
     async function checkAndSeed() {
       if (!user || isLoadingEmployees) return;
       
-      // Perform upsert for each employee in the file to ensure data is updated
-      rawEmployees.forEach((emp, index) => {
+      // Perform upsert for each employee
+      rawEmployees.forEach((emp) => {
         const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
-        const employeeData: Employee = {
-          id: docId,
-          name: emp.name,
-          title: emp.position || 'Gala Participant',
-          department: emp.department || 'MytelPay',
-          imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
-          status: 'available'
-        };
-        // Check if employee already exists to avoid overwriting "won" status
         const existing = employees?.find(e => e.id === docId);
         if (!existing) {
+          const employeeData: Employee = {
+            id: docId,
+            name: emp.name,
+            title: emp.position || 'Gala Participant',
+            department: emp.department || 'MytelPay',
+            imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
+            status: 'available'
+          };
           setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
         }
       });
       
-      // Initialize game state if it doesn't exist
       if (!gameState) {
         setDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
@@ -176,56 +173,53 @@ export default function DisplayPage() {
   }, [spinParticipants, employees]);
 
   const handleReset = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      toast({ variant: "destructive", title: "Wait", description: "Authenticating system..." });
+      return;
+    }
     setIsResetting(true);
     
-    // Clear winners
-    const winnersSnap = await getDocs(collection(db, 'winners'));
-    winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
-    
-    // Reset employees status and sync with file again
-    rawEmployees.forEach((emp, index) => {
-        const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
-        const employeeData = {
-          id: docId,
-          name: emp.name,
-          title: emp.position || 'Gala Participant',
-          department: emp.department || 'MytelPay',
-          imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
-          status: 'available'
-        };
-        setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
-    });
+    try {
+      const winnersSnap = await getDocs(collection(db, 'winners'));
+      winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
+      
+      rawEmployees.forEach((emp) => {
+          const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
+          setDocumentNonBlocking(doc(db, 'employees', docId), { status: 'available' }, { merge: true });
+      });
 
-    // Reset VIP usage
-    const vipUsageSnap = await getDocs(collection(db, 'vipUsage'));
-    vipUsageSnap.forEach(v => deleteDocumentNonBlocking(doc(db, 'vipUsage', v.id)));
+      const vipUsageSnap = await getDocs(collection(db, 'vipUsage'));
+      vipUsageSnap.forEach(v => deleteDocumentNonBlocking(doc(db, 'vipUsage', v.id)));
 
-    updateDocumentNonBlocking(gameStateRef, {
-      isSpinning: false,
-      showResult: false,
-      triggerBy: '',
-      currentWinnerId: '',
-      activeVip: '',
-      lastUpdate: Date.now()
-    });
+      updateDocumentNonBlocking(gameStateRef, {
+        isSpinning: false,
+        showResult: false,
+        triggerBy: '',
+        currentWinnerId: '',
+        activeVip: '',
+        lastUpdate: Date.now()
+      });
 
-    setSpinParticipants([]);
-    setShowWinnerDialog(false);
-    isProcessingRef.current = false;
-    lastProcessedSpinRef.current = null;
-    setTimeout(() => setIsResetting(false), 1000);
-    toast({ title: "Session Reset", description: "Data synced with official list and history cleared." });
+      setSpinParticipants([]);
+      setShowWinnerDialog(false);
+      isProcessingRef.current = false;
+      lastProcessedSpinRef.current = null;
+      toast({ title: "Session Reset", description: "All data has been cleared and synchronized." });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Reset Failed", description: "Permission denied or network error." });
+    } finally {
+      setTimeout(() => setIsResetting(false), 1000);
+    }
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) {
+    if (!user || isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) {
       return;
     }
     
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
-    if (participants.length === 0 || !user) {
+    if (participants.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       return;
     }
@@ -253,8 +247,7 @@ export default function DisplayPage() {
           prizeRank: winnersCountRef.current + 1
         }, { merge: true });
 
-        const winnerRef = doc(db, 'employees', result.winnerId);
-        updateDocumentNonBlocking(winnerRef, { status: 'won' });
+        updateDocumentNonBlocking(doc(db, 'employees', result.winnerId), { status: 'won' });
 
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
