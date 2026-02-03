@@ -15,18 +15,12 @@ service cloud.firestore {
      * - /employees/{employeeId}: Global registry of participants.
      * - /gameState/{gameStateId}: Centralized document for game synchronization (spinning state, mode).
      * - /winners/{winnerId}: Publicly accessible history of winners for the leaderboard.
+     * - /vipUsage/{vipId}: Tracking for VIP spin limits.
      *
      * KEY SECURITY DECISIONS:
-     * - PUBLIC READ: All collections allow public 'get' and 'list' to support the public-facing carousel and leaderboard.
+     * - PUBLIC READ: Core display collections allow public 'get' and 'list'.
      * - AUTHENTICATED WRITES: Writes are restricted to signed-in users.
-     * - RELATIONAL INTEGRITY: We enforce that document internal 'id' fields match their Firestore path IDs.
-     * - PROTOTYPING FLEXIBILITY: Schema validation is limited to relational integrity and ownership 
-     *   links to allow for rapid iteration on the data model.
-     *
-     * DENORMALIZATION FOR AUTHORIZATION:
-     * This ruleset assumes that if a user is authenticated (via password or anonymous as per IR), 
-     * they have the authority to manage the game flow. If specific "VIP-only" access is required 
-     * in the future, a 'role' or 'ownerId' should be denormalized onto the documents.
+     * - VIP USAGE: Restricted to signed-in users for tracking spin limits.
      */
 
     // --- Global Helper Functions ---
@@ -49,56 +43,42 @@ service cloud.firestore {
 
     /**
      * @description Rules for the Employee collection. Publicly readable for the carousel, writable by authorized staff.
-     * @path /employees/{employeeId}
-     * @allow (get, list) if true;
-     * @allow (create) if isSignedIn() && request.resource.data.id == employeeId;
-     * @deny (update) if !isSignedIn();
-     * @principle Validates that the internal employee ID matches the document path.
      */
     match /employees/{employeeId} {
       allow get, list: if true;
-      
-      // CRITICAL: Cannot implement owner-only writes. The 'Employee' entity is missing an 'ownerId' or 'authorId' field.
       allow create: if isSignedIn() && request.resource.data.id == employeeId;
       allow update: if isSignedIn() && exists(resource) && request.resource.data.id == resource.data.id;
       allow delete: if isSignedIn() && exists(resource);
-      // TODO: Add strict owner validation once the schema is updated with an ownership field (e.g., adminId).
     }
 
     /**
      * @description Rules for the GameState. Ensures real-time sync for the main display and remote controls.
-     * @path /gameState/{gameStateId}
-     * @allow (get, list) if true;
-     * @allow (update) if isSignedIn();
-     * @deny (delete) if !isSignedIn();
-     * @principle Protects the global game state from unauthorized modification.
      */
     match /gameState/{gameStateId} {
       allow get, list: if true;
-      
-      // CRITICAL: Cannot implement owner-only writes. The 'GameState' entity is missing an 'ownerId' or 'authorId' field.
       allow create: if isSignedIn();
       allow update: if isSignedIn() && exists(resource);
       allow delete: if isSignedIn() && exists(resource);
-      // TODO: Add strict owner validation once the schema is updated with an ownership field.
     }
 
     /**
      * @description Rules for the Winners collection. Supports a public leaderboard with protected entry creation.
-     * @path /winners/{winnerId}
-     * @allow (get, list) if true;
-     * @allow (create) if isSignedIn() && request.resource.data.id == winnerId;
-     * @deny (create) if request.auth == null;
-     * @principle Enforces path-data consistency for winner records.
      */
     match /winners/{winnerId} {
       allow get, list: if true;
-      
-      // CRITICAL: Cannot implement owner-only writes. The 'Winner' entity is missing an 'ownerId' or 'authorId' field.
       allow create: if isSignedIn() && request.resource.data.id == winnerId;
       allow update: if isSignedIn() && exists(resource) && request.resource.data.id == resource.data.id;
       allow delete: if isSignedIn() && exists(resource);
-      // TODO: Add strict owner validation once the schema is updated with an ownership field.
+    }
+
+    /**
+     * @description Rules for vipUsage. Tracks spins per VIP. 
+     * Restricted to signed-in users to protect usage data.
+     */
+    match /vipUsage/{vipId} {
+      allow get: if isSignedIn();
+      allow create, update: if isSignedIn() && request.resource.data.id == vipId;
+      allow delete: if isSignedIn();
     }
   }
 }
