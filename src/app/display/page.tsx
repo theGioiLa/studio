@@ -57,6 +57,7 @@ export default function DisplayPage() {
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
   const isProcessingRef = useRef(false);
+  const hasResetStaleState = useRef(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -76,6 +77,20 @@ export default function DisplayPage() {
     if (!gameState?.currentWinnerId || !employees) return null;
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
+
+  // Reset stale spinning state on initial load
+  useEffect(() => {
+    if (gameState && !hasResetStaleState.current && user) {
+      hasResetStaleState.current = true;
+      if (gameState.isSpinning && !gameState.currentWinnerId) {
+        updateDocumentNonBlocking(gameStateRef, {
+          isSpinning: false,
+          triggerBy: '',
+          lastUpdate: Date.now()
+        });
+      }
+    }
+  }, [gameState, user, gameStateRef]);
 
   // Handle seeding of initial data
   useEffect(() => {
@@ -119,16 +134,6 @@ export default function DisplayPage() {
 
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
-
-  // Clean up "orphan" spins (spins without a trigger) on load
-  useEffect(() => {
-    if (gameState?.isSpinning && !gameState.triggerBy && user) {
-       updateDocumentNonBlocking(gameStateRef, {
-         isSpinning: false,
-         lastUpdate: Date.now()
-       });
-    }
-  }, [gameState?.isSpinning, gameState?.triggerBy, gameStateRef, user]);
 
   // Lock participants when spin starts to prevent carousel glitches
   useEffect(() => {
