@@ -125,7 +125,7 @@ export default function DisplayPage() {
     }
   }, [employees]);
 
-  // Handle countdown logic for the popup button
+  // Handle countdown logic
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (showWinnerDialog && countdown > 0) {
@@ -136,7 +136,7 @@ export default function DisplayPage() {
     return () => clearInterval(timer);
   }, [showWinnerDialog, countdown]);
 
-  // Handle stale spinning state on mount
+  // Handle stale state
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -146,7 +146,7 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
-  // Seed initial data
+  // Seed data
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || isLoadingEmployees) return;
@@ -188,7 +188,7 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, db, gameStateRef, gameState, prizes]);
 
-  // Calculate participants for the current spin
+  // Participant pool
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
       const available = employees.filter(e => e.status === 'available');
@@ -240,18 +240,13 @@ export default function DisplayPage() {
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    // 1. Strict processing lock
     if (isProcessingRef.current) return;
-    
-    // 2. Check current state to prevent duplicates
     if (!gameState?.isSpinning || gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
       if (gameState?.isSpinning) updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       return;
     }
     
-    // 3. Set lock immediately
     isProcessingRef.current = true;
-
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
     if (participants.length === 0) {
@@ -263,7 +258,6 @@ export default function DisplayPage() {
     try {
       const aiPromise = selectWinner({ employees: participants });
       const timeoutPromise = new Promise<{winnerId?: string}>((resolve) => setTimeout(() => resolve({}), 5000));
-      
       const result = await Promise.race([aiPromise, timeoutPromise]);
       
       let winnerId = result.winnerId;
@@ -272,26 +266,9 @@ export default function DisplayPage() {
         winnerId = participants[randomIndex].id;
       }
 
-      const winnerData = participants.find(e => e.id === winnerId);
-      if (winnerId && winnerData) {
-        // Final sanity check before writing: ensure someone else didn't beat us in the last few ms
-        const winnerHistoryRef = doc(collection(db, 'winners'));
-        setDocumentNonBlocking(winnerHistoryRef, {
-          id: winnerHistoryRef.id,
-          employeeId: winnerId,
-          name: winnerData.name,
-          imageUrl: winnerData.imageUrl,
-          chibiImageUrl: winnerData.chibiImageUrl,
-          aiRole: winnerData.aiRole,
-          title: winnerData.title,
-          department: winnerData.department,
-          timestamp: Date.now(),
-          prizeId: currentPrizeTier?.id || 'unknown',
-          prizeName: currentPrizeTier?.name || 'Gala Award',
-          prizeValue: currentPrizeTier?.valueMMK || 0
-        }, { merge: true });
-        
-        updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
+      if (winnerId) {
+        // ONLY update currentWinnerId in gameState. 
+        // Hall of Fame and Status update will happen when dialog closes.
         updateDocumentNonBlocking(gameStateRef, { 
           isSpinning: false, 
           currentWinnerId: winnerId, 
@@ -302,7 +279,7 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, spinParticipants, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, totalWinnersCount, totalAwardCapacity]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, totalWinnersCount, totalAwardCapacity, spinParticipants, gameStateRef]);
 
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
@@ -318,28 +295,46 @@ export default function DisplayPage() {
         selectionTimerRef.current = null;
       }
     }
-
     return () => {
-      if (selectionTimerRef.current) {
-        clearTimeout(selectionTimerRef.current);
-        selectionTimerRef.current = null;
-      }
+      if (selectionTimerRef.current) clearTimeout(selectionTimerRef.current);
     };
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner]);
 
   const handleSpinFinish = useCallback(() => {
-    // Critical: Ensure dialog is only triggered once per unique winnerId
     if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== gameState.currentWinnerId) {
       winnerDialogTriggeredRef.current = gameState.currentWinnerId;
       setCountdown(5);
       setShowWinnerDialog(true);
-      // Disable remote by setting showResult to true
       updateDocumentNonBlocking(gameStateRef, { showResult: true, lastUpdate: Date.now() });
     }
   }, [gameState?.currentWinnerId, gameStateRef]);
 
   const closeWinnerDialog = () => {
     if (countdown > 0) return;
+    
+    const winnerId = gameState?.currentWinnerId;
+    const winnerData = employees?.find(e => e.id === winnerId);
+
+    if (winnerId && winnerData) {
+      // COMMIT phase: Add to Hall of Fame and update employee status
+      const winnerHistoryRef = doc(collection(db, 'winners'));
+      setDocumentNonBlocking(winnerHistoryRef, {
+        id: winnerHistoryRef.id,
+        employeeId: winnerId,
+        name: winnerData.name,
+        imageUrl: winnerData.imageUrl,
+        chibiImageUrl: winnerData.chibiImageUrl,
+        aiRole: winnerData.aiRole,
+        title: winnerData.title,
+        department: winnerData.department,
+        timestamp: Date.now(),
+        prizeId: currentPrizeTier?.id || 'unknown',
+        prizeName: currentPrizeTier?.name || 'Gala Award',
+        prizeValue: currentPrizeTier?.valueMMK || 0
+      }, { merge: true });
+      
+      updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
+    }
     
     setShowWinnerDialog(false);
     updateDocumentNonBlocking(gameStateRef, { 
@@ -350,14 +345,12 @@ export default function DisplayPage() {
     });
     setSpinParticipants([]);
     isProcessingRef.current = false;
-    // winnerDialogTriggeredRef is NOT reset here so we don't re-trigger for the same ID
-    // It will be reset on handleReset or when a new spin starts (managed by winnerId change)
   };
 
-  const currentWinnerHistory = useMemo(() => {
-    if (!winners || !gameState?.currentWinnerId) return null;
-    return winners.find(w => (w as any).employeeId === gameState.currentWinnerId);
-  }, [winners, gameState?.currentWinnerId]);
+  const currentWinnerData = useMemo(() => {
+    if (!employees || !gameState?.currentWinnerId) return null;
+    return employees.find(e => e.id === gameState.currentWinnerId);
+  }, [employees, gameState?.currentWinnerId]);
 
   if (!gameState) return <div className="h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing...</div>;
 
@@ -435,7 +428,6 @@ export default function DisplayPage() {
         <div className="flex-1 overflow-hidden whitespace-nowrap"><div className="inline-block animate-marquee">TOGETHER! • MYTELPAY GALA NIGHT 2025 • CELEBRATING SUCCESS • PAY IT YOUR WAY • </div></div>
       </footer>
 
-      {/* WINNER DIALOG - STRICT ACCESSIBILITY AND SINGLETON LOCK */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button[aria-label='Close']]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
@@ -446,23 +438,23 @@ export default function DisplayPage() {
             <div className="mb-4 flex flex-col items-center">
                <Trophy className="w-16 h-16 text-secondary mb-2 drop-shadow-[0_0_20px_rgba(255,215,0,0.6)] animate-bounce" />
                <h2 className="text-4xl font-black italic uppercase text-white mb-1">CONGRATULATIONS!</h2>
-               {currentWinnerHistory && (
+               {currentPrizeTier && (
                  <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm mt-2 flex items-center gap-2">
-                   <span>{currentWinnerHistory.prizeName} Winner</span>
+                   <span>{currentPrizeTier.name} Winner</span>
                    <div className="px-3 py-1 bg-secondary/20 rounded-lg flex items-center gap-2">
-                     <Coins className="w-4 h-4" /> {currentWinnerHistory.prizeValue?.toLocaleString()} MMK
+                     <Coins className="w-4 h-4" /> {currentPrizeTier.valueMMK?.toLocaleString()} MMK
                    </div>
                  </div>
                )}
             </div>
             <div className="flex flex-col items-center">
                 <div className="relative w-56 h-56 rounded-[2.5rem] overflow-hidden border-8 border-primary/50 shadow-2xl mb-6">
-                  {currentWinnerHistory && (
-                    <Image src={currentWinnerHistory.chibiImageUrl || currentWinnerHistory.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
+                  {currentWinnerData && (
+                    <Image src={currentWinnerData.chibiImageUrl || currentWinnerData.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
                   )}
                 </div>
-                <h2 className="text-4xl font-black text-gold uppercase italic mb-1">{currentWinnerHistory?.name}</h2>
-                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{currentWinnerHistory?.department} • {currentWinnerHistory?.title}</p>
+                <h2 className="text-4xl font-black text-gold uppercase italic mb-1">{currentWinnerData?.name}</h2>
+                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{currentWinnerData?.department} • {currentWinnerData?.title}</p>
             </div>
             <div className="mt-10 w-full">
               <Button 

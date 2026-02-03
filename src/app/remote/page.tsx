@@ -69,8 +69,13 @@ function RemoteContent() {
   const hasUnlimitedSpins = loggedInVip?.role === 'Super Admin' || loggedInVip?.role === 'VVIP';
   const isVipLimitReached = !hasUnlimitedSpins && currentVipSpins >= VIP_SPIN_LIMIT;
   
-  // Critical: Disable spin if result is showing on main screen
-  const isSpinDisabled = isGalaComplete || isVipLimitReached || gameState?.isSpinning || gameState?.showResult;
+  // CRITICAL: Disable spin if spinning, result is determined, or popup is shown
+  const isSpinDisabled = 
+    isGalaComplete || 
+    isVipLimitReached || 
+    gameState?.isSpinning || 
+    gameState?.showResult || 
+    !!gameState?.currentWinnerId;
 
   useEffect(() => {
     if (!user || !loggedInVip) return;
@@ -183,18 +188,13 @@ function RemoteContent() {
               <h2 className="text-3xl font-black text-white italic uppercase mb-2">Gala Complete</h2>
               <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest">All {totalAwardCapacity} awards presented</p>
             </motion.div>
-          ) : gameState?.isSpinning ? (
+          ) : (gameState?.isSpinning || !!gameState?.currentWinnerId || gameState?.showResult) ? (
             <motion.div key="spinning" className="text-center">
               <div className="w-48 h-48 rounded-full border-8 border-primary/20 border-t-primary animate-spin mb-8 shadow-glow" />
-              <div className="text-primary text-4xl font-black italic uppercase animate-pulse">Spinning...</div>
-            </motion.div>
-          ) : gameState?.showResult ? (
-            <motion.div key="showing-result" className="text-center">
-              <div className="w-20 h-20 bg-secondary/20 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Clock className="w-10 h-10 text-secondary animate-pulse" />
+              <div className="text-primary text-4xl font-black italic uppercase animate-pulse">
+                {gameState?.isSpinning ? 'Spinning...' : 'Revealing Winner...'}
               </div>
-              <h2 className="text-xl font-black text-white italic uppercase mb-2">Winner Revealed</h2>
-              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest">Awaiting Celebration Finish</p>
+              <p className="mt-4 text-[10px] text-muted-foreground uppercase font-black tracking-widest">Remote Locked</p>
             </motion.div>
           ) : (
             <motion.button
