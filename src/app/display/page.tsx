@@ -93,7 +93,7 @@ export default function DisplayPage() {
   const { data: prizes } = useCollection<Prize>(prizesRef);
   const { data: winners } = useCollection(winnersQuery);
 
-  // Initialize GameState if it doesn't exist
+  // Khởi tạo GameState nếu chưa có
   useEffect(() => {
     if (gameState === null && !isUserLoading) {
       setDocumentNonBlocking(gameStateRef, {
@@ -134,8 +134,7 @@ export default function DisplayPage() {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
     processingLockRef.current = true;
 
-    // SNAPPY RESPONSE: We pick the winner slightly AFTER starting the visual spin
-    // to ensure the "isSpinning" signal is received and rendered first.
+    // Phản hồi tức thì: Chọn người thắng sau 1s quay kịch tính
     setTimeout(() => {
       const availablePool = employees.filter(e => e.status === 'available');
       if (availablePool.length === 0) {
@@ -160,7 +159,7 @@ export default function DisplayPage() {
         currentWinnerId: selectedWinnerId, 
         lastUpdate: Date.now() 
       });
-    }, 1000); // 1s dramatic start before winner is locked
+    }, 1000); 
   }, [employees, currentPrizeTier, gameStateRef]);
 
   useEffect(() => {
