@@ -148,7 +148,7 @@ export default function DisplayPage() {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       const pickTimer = setTimeout(() => {
         handlePickWinner();
-      }, 3000); 
+      }, 2000); 
 
       return () => clearTimeout(pickTimer);
     }
@@ -167,13 +167,24 @@ export default function DisplayPage() {
     }
   }, [gameState?.currentWinnerId, gameStateRef]);
 
+  // Stable Countdown logic
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (showWinnerDialog && countdown > 0) {
-      timer = setInterval(() => setCountdown(c => c - 1), 1000);
+      timer = setInterval(() => {
+        setCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
     }
-    return () => clearInterval(timer);
-  }, [showWinnerDialog, countdown]);
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [showWinnerDialog]);
 
   const closeWinnerDialog = () => {
     if (countdown > 0) return;
@@ -258,7 +269,6 @@ export default function DisplayPage() {
           </div>
         </div>
 
-        {/* Statistical Counters Moved to Center Header */}
         <div className="flex items-center gap-8 px-8 py-2 bg-white/5 border border-white/10 rounded-full backdrop-blur-xl">
           <div className="flex items-center gap-3 border-r border-white/10 pr-6">
             <BarChart3 className="w-4 h-4 text-secondary" />
@@ -349,17 +359,17 @@ export default function DisplayPage() {
       </main>
 
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_150px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[4rem] [&_button[aria-label='Close']]:hidden z-[100]">
-          <DialogHeader className="p-10 border-b border-white/5 bg-primary/10">
-            <DialogTitle className="text-4xl font-black italic uppercase text-white text-center tracking-tighter">Winner Revealed!</DialogTitle>
-            <DialogDescription className="text-white/60 text-center font-bold uppercase tracking-widest text-xs mt-2">The lucky participant has been chosen</DialogDescription>
+        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(247,148,29,0.2)] max-w-lg p-0 overflow-hidden border-2 rounded-[3rem] [&_button[aria-label='Close']]:hidden z-[100]">
+          <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
+            <DialogTitle className="text-2xl font-black italic uppercase text-white text-center tracking-tighter">Winner Revealed!</DialogTitle>
+            <DialogDescription className="text-white/60 text-center font-bold uppercase tracking-widest text-[10px] mt-1">Gala Excellence Award</DialogDescription>
           </DialogHeader>
-          <div className="relative p-12 flex flex-col items-center text-center">
-            <div className="mb-8">
-               <Trophy className="w-20 h-20 text-secondary mb-6 drop-shadow-[0_0_30px_rgba(247,148,29,0.7)] animate-bounce mx-auto" />
-               <h2 className="text-5xl font-black italic uppercase text-white mb-3">CONGRATS!</h2>
+          <div className="relative p-8 flex flex-col items-center text-center">
+            <div className="mb-6">
+               <Trophy className="w-12 h-12 text-secondary mb-4 drop-shadow-[0_0_20px_rgba(247,148,29,0.5)] animate-bounce mx-auto" />
+               <h2 className="text-3xl font-black italic uppercase text-white mb-2">CONGRATS!</h2>
                {currentPrizeTier && (
-                 <div className="inline-flex items-center gap-4 px-6 py-2 bg-secondary text-black rounded-full font-black uppercase text-xs tracking-tighter glow-gold">
+                 <div className="inline-flex items-center gap-3 px-4 py-1 bg-secondary text-black rounded-full font-black uppercase text-[10px] tracking-tighter glow-gold">
                    <span>{currentPrizeTier.name} Winner</span>
                    <span className="opacity-40">|</span>
                    <span>{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
@@ -367,23 +377,23 @@ export default function DisplayPage() {
                )}
             </div>
             <div className="flex flex-col items-center">
-                <div className="relative w-64 h-64 rounded-[3rem] overflow-hidden border-8 border-primary/50 shadow-2xl mb-8 group">
+                <div className="relative w-48 h-48 rounded-[2rem] overflow-hidden border-4 border-primary/50 shadow-2xl mb-6 group">
                   {currentWinnerData && (
                     <Image src={currentWinnerData.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent" />
                 </div>
-                <h2 className="text-5xl font-black text-gold uppercase italic mb-2 tracking-tighter">{currentWinnerData?.name}</h2>
-                <div className="text-xs text-white/40 font-black uppercase tracking-[0.4em] bg-white/5 px-6 py-1 rounded-full">{currentWinnerData?.department} • {currentWinnerData?.title}</div>
+                <h2 className="text-3xl font-black text-gold uppercase italic mb-1 tracking-tighter">{currentWinnerData?.name}</h2>
+                <div className="text-[9px] text-white/40 font-black uppercase tracking-[0.3em] bg-white/5 px-4 py-1 rounded-full">{currentWinnerData?.department} • {currentWinnerData?.title}</div>
             </div>
-            <div className="mt-12 w-full">
+            <div className="mt-8 w-full">
               <Button 
                 onClick={closeWinnerDialog} 
                 disabled={countdown > 0}
-                className="w-full h-20 text-2xl text-white font-black bg-primary glow-pink uppercase italic tracking-widest rounded-3xl gap-4 disabled:opacity-70 border-b-8 border-black/20 hover:translate-y-1 hover:border-b-4 transition-all"
+                className="w-full h-16 text-lg text-white font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl gap-3 disabled:opacity-70 border-b-4 border-black/20 hover:translate-y-0.5 hover:border-b-2 transition-all"
               >
                 {countdown > 0 ? (
-                  <><Clock className="w-8 h-8 animate-spin" /> Wait {countdown}s</>
+                  <><Clock className="w-5 h-5 animate-spin" /> Wait {countdown}s</>
                 ) : (
                   "Continue Celebration"
                 )}
