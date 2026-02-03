@@ -192,13 +192,22 @@ export default function DisplayPage() {
   // Handle pool setup for current spin
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
-      // Logic update: Always pick from available pool regardless of whitelist
       const available = employees.filter(e => e.status === 'available');
-      if (available.length > 0) setSpinParticipants(available);
+      
+      // Restore Logic: Respect whitelist if it exists and is not empty
+      const whitelist = currentPrizeTier?.eligibleEmployeeIds || [];
+      const pool = whitelist.length > 0 
+        ? available.filter(e => whitelist.includes(e.id))
+        : available;
+
+      // Fallback: If whitelist results in 0 (e.g. everyone in whitelist already won), use all available as safety
+      const finalPool = pool.length > 0 ? pool : available;
+
+      if (finalPool.length > 0) setSpinParticipants(finalPool);
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, currentPrizeTier]);
 
   // Carousel display pool
   const carouselEmployees = useMemo(() => {
@@ -236,7 +245,7 @@ export default function DisplayPage() {
     
     if (participants.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      toast({ variant: "destructive", title: "No Available Winners", description: "All participants have already won or pool is empty." });
+      toast({ variant: "destructive", title: "No Available Winners", description: "All participants in the current pool have already won." });
       return;
     }
     
