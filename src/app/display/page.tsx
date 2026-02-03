@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo } from 'react';
@@ -20,8 +21,9 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, AlertTriangle, Trophy, Home } from 'lucide-react';
+import { RefreshCcw, AlertTriangle, Trophy, Home, X } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
+import Image from 'next/image';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +35,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface Employee {
   id: string;
@@ -49,7 +57,7 @@ export default function DisplayPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const [isResetting, setIsResetting] = useState(false);
-  
+  const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
 
   useEffect(() => {
@@ -65,6 +73,11 @@ export default function DisplayPage() {
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
+
+  const winningEmployee = useMemo(() => {
+    if (!gameState?.currentWinnerId || !employees) return null;
+    return employees.find(e => e.id === gameState.currentWinnerId);
+  }, [gameState?.currentWinnerId, employees]);
 
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
@@ -142,6 +155,7 @@ export default function DisplayPage() {
       lastUpdate: Date.now()
     });
     setSpinParticipants([]);
+    setShowWinnerDialog(false);
     setTimeout(() => setIsResetting(false), 1000);
     toast({ title: "Reset Successful", description: "Hall of Fame has been cleared." });
   }, [winners, employees, db, gameStateRef, toast, user]);
@@ -186,6 +200,21 @@ export default function DisplayPage() {
       return () => clearTimeout(timer);
     }
   }, [gameState?.isSpinning, handleProcessWinner]);
+
+  const handleSpinFinish = useCallback(() => {
+    if (gameState?.currentWinnerId) {
+      setShowWinnerDialog(true);
+    }
+  }, [gameState?.currentWinnerId]);
+
+  const closeWinnerDialog = () => {
+    setShowWinnerDialog(false);
+    // Prepare for next spin by clearing current winner display
+    updateDocumentNonBlocking(gameStateRef, {
+      currentWinnerId: '',
+      lastUpdate: Date.now()
+    });
+  };
 
   if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse">Initializing Gala...</div>;
 
@@ -266,6 +295,7 @@ export default function DisplayPage() {
               employees={displayEmployees} 
               isSpinning={gameState.isSpinning} 
               winnerId={gameState.currentWinnerId}
+              onFinish={handleSpinFinish}
             />
           </div>
 
@@ -301,6 +331,61 @@ export default function DisplayPage() {
           </div>
         </div>
       </footer>
+
+      {/* Winner Celebration Dialog */}
+      <Dialog open={showWinnerDialog} onOpenChange={setShowWinnerDialog}>
+        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem]">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-secondary/10 pointer-events-none" />
+          
+          <div className="relative p-12 flex flex-col items-center text-center">
+            <div className="absolute top-6 right-6 z-50">
+               <Button variant="ghost" size="icon" onClick={closeWinnerDialog} className="text-white/40 hover:text-white rounded-full">
+                 <X className="w-8 h-8" />
+               </Button>
+            </div>
+
+            <div className="mb-6 flex flex-col items-center">
+               <Trophy className="w-20 h-20 text-secondary mb-4 drop-shadow-[0_0_20px_rgba(255,215,0,0.6)] animate-bounce" />
+               <DialogTitle className="text-5xl font-black italic uppercase tracking-tighter text-white mb-2">
+                 CONGRATULATIONS!
+               </DialogTitle>
+               <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm">Winner Selected</div>
+            </div>
+
+            {winningEmployee && (
+              <div className="flex flex-col items-center">
+                <div className="relative w-64 h-64 rounded-[3rem] overflow-hidden border-8 border-primary/50 mb-8 shadow-2xl scale-110">
+                  <Image 
+                    src={winningEmployee.imageUrl} 
+                    alt={winningEmployee.name} 
+                    fill 
+                    className="object-cover"
+                  />
+                </div>
+                
+                <h2 className="text-5xl font-black text-gold uppercase italic tracking-tight mb-2">
+                  {winningEmployee.name}
+                </h2>
+                <p className="text-xl text-white font-bold uppercase tracking-widest opacity-80 mb-1">
+                  {winningEmployee.title}
+                </p>
+                <p className="text-sm text-primary font-black uppercase tracking-[0.3em]">
+                  {winningEmployee.department} Department
+                </p>
+              </div>
+            )}
+
+            <div className="mt-12 w-full">
+              <Button 
+                onClick={closeWinnerDialog}
+                className="w-full h-20 text-2xl font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest rounded-2xl"
+              >
+                Continue Playing
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <style jsx>{`
         .animate-marquee {
