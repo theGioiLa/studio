@@ -26,14 +26,13 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const containerRef = useRef<HTMLDivElement>(null);
   const itemWidth = 320; // card width (300) + margin (20)
   
-  // Create a repeated list for infinite scroll feel - increased repetition for long spins
+  // Create a repeated list for infinite scroll feel
   const repeatedEmployees = [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees];
   
   // Reset random offset when a new spin starts
   useEffect(() => {
     if (isSpinning) {
-      // Add a random jitter to stop at different positions on the card (center is 0)
-      setRandomOffset((Math.random() - 0.5) * 120);
+      setRandomOffset((Math.random() - 0.5) * 80);
     }
   }, [isSpinning]);
 
@@ -42,40 +41,40 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
     let currentX = scrollX;
 
     const animate = () => {
+      const totalSetWidth = employees.length * itemWidth;
+      
+      if (totalSetWidth === 0) return;
+
       if (isSpinning) {
-        // High speed spin: decrease X for right-to-left movement feel
-        currentX -= 70; // Increased speed for more excitement
+        // High speed spin
+        currentX -= 70; 
         
-        // Loop back to start of the middle set to keep it "infinite"
-        const totalSetWidth = employees.length * itemWidth;
+        // Loop back to start of a middle set to keep it "infinite"
         if (currentX < -(totalSetWidth * 4)) {
           currentX += totalSetWidth;
         }
         setScrollX(currentX);
         animationFrame = requestAnimationFrame(animate);
       } else if (winnerId) {
-        // Find winner position in the pool (targeting one of the middle sets for a smooth long stop)
+        // Find winner position in the pool
         const winnerIndex = employees.findIndex(e => e.id === winnerId);
         
         if (winnerIndex !== -1) {
-          // targetX calculation:
-          // 1. (employees.length * 3 + winnerIndex) * itemWidth: gets us to the left edge of the target card in the 4th set
-          // 2. + (itemWidth / 2): centers the card on the line
-          // 3. + randomOffset: adds the organic jitter
+          // targetX calculation: targeting the 4th set to ensure enough distance for slowing down
           const targetX = -( (employees.length * 3 + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
           
-          // Smooth transition to target with easing
+          // Easing logic
           const diff = targetX - currentX;
           
-          // If we are still spinning fast but need to stop, we might be "behind" the target.
-          // This logic ensures we always move forward to the target in the next available set.
+          // If we are significantly ahead of the target, we should move the carousel back 
+          // one whole set length so we don't jump backwards. 
+          // This keeps the carousel moving "forward" to the target.
           if (diff > 0) {
-             currentX -= employees.length * itemWidth;
+            currentX -= totalSetWidth;
           }
 
-          if (Math.abs(diff) > 0.1) {
-            // Smaller easing factor (0.05) makes the stop feel much longer and more "natural" (physical momentum)
-            currentX += diff * 0.05; 
+          if (Math.abs(diff) > 0.5) {
+            currentX += (targetX - currentX) * 0.05; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
           } else {
@@ -127,7 +126,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
               
-              <div className="absolute bottom-0 left-0 right-0 p-6 text-white transform transition-transform duration-500">
+              <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
                 <h3 className="text-2xl font-black tracking-tight uppercase italic">{emp.name}</h3>
                 <p className="text-xs text-primary font-bold uppercase tracking-[0.2em] mt-1">{emp.title}</p>
                 <div className="h-1 w-12 bg-primary mt-3" />

@@ -34,12 +34,24 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+interface Employee {
+  id: string;
+  name: string;
+  title: string;
+  department: string;
+  imageUrl: string;
+  status: 'available' | 'won';
+}
+
 export default function DisplayPage() {
   const db = useFirestore();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const [isResetting, setIsResetting] = useState(false);
+  
+  // Stable list of employees for the carousel to prevent shifting during spin
+  const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
 
   // Ensure user is signed in anonymously to allow writes
   useEffect(() => {
@@ -57,11 +69,28 @@ export default function DisplayPage() {
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
 
-  // Stability for carousel: include available employees + current winner
-  const carouselEmployees = useMemo(() => {
-    if (!employees) return [];
-    return employees.filter(e => e.status === 'available' || e.id === gameState?.currentWinnerId);
-  }, [employees, gameState?.currentWinnerId]);
+  // Capture current available employees when spin starts
+  useEffect(() => {
+    if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
+      // Only include available ones at start
+      const participants = employees.filter(e => e.status === 'available');
+      setSpinParticipants(participants);
+    } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
+      // Clear participants if not spinning and no winner is shown (ready for next)
+      setSpinParticipants([]);
+    }
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, spinParticipants.length]);
+
+  // If we have a winner and are not spinning, ensure that winner is in the display list
+  const displayEmployees = useMemo(() => {
+    if (gameState?.isSpinning) return spinParticipants;
+    if (gameState?.currentWinnerId && employees) {
+      // If we stopped, we might need the previous spin list but ensuring the winner is present
+      // To keep it simple and smooth, if we have a winner, we show the list that was used during spin
+      return spinParticipants.length > 0 ? spinParticipants : employees.filter(e => e.status === 'available' || e.id === gameState.currentWinnerId);
+    }
+    return employees?.filter(e => e.status === 'available') || [];
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, spinParticipants, employees]);
 
   // Seed data logic
   useEffect(() => {
@@ -134,6 +163,7 @@ export default function DisplayPage() {
       lastUpdate: Date.now()
     });
 
+    setSpinParticipants([]);
     setTimeout(() => setIsResetting(false), 1000);
 
     toast({
@@ -147,15 +177,12 @@ export default function DisplayPage() {
     if (!employees || !user) return;
 
     try {
+      // Use the actual current employee list for GenAI to pick from available ones
       const result = await selectWinner({ employees });
 
       if (result.winnerId) {
         const winnerData = employees.find(e => e.id === result.winnerId);
         if (!winnerData) return;
-
-        // Update employee status
-        const winnerRef = doc(db, 'employees', result.winnerId);
-        updateDocumentNonBlocking(winnerRef, { status: 'won' });
 
         // Record in winner history
         const winnerHistoryRef = doc(collection(db, 'winners'));
@@ -169,7 +196,11 @@ export default function DisplayPage() {
           prizeRank: 'Employee Award 2025'
         }, { merge: true });
 
-        // Update global game state to signal everyone to stop and show this winner
+        // Update employee status to 'won'
+        const winnerRef = doc(db, 'employees', result.winnerId);
+        updateDocumentNonBlocking(winnerRef, { status: 'won' });
+
+        // Signal completion to all clients
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
           currentWinnerId: result.winnerId,
@@ -263,7 +294,7 @@ export default function DisplayPage() {
           
           <div className="w-full max-w-6xl">
             <SlotMachine 
-              employees={carouselEmployees} 
+              employees={displayEmployees} 
               isSpinning={gameState.isSpinning} 
               winnerId={gameState.currentWinnerId}
             />
