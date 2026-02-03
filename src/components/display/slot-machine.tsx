@@ -66,9 +66,6 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           // Easing logic
           const diff = targetX - currentX;
           
-          // If we are significantly ahead of the target, we should move the carousel back 
-          // one whole set length so we don't jump backwards. 
-          // This keeps the carousel moving "forward" to the target.
           if (diff > 0) {
             currentX -= totalSetWidth;
           }
@@ -94,13 +91,41 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
     <div className="relative w-full h-[550px] overflow-hidden">
       {/* Selection Area Highlight */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[340px] -translate-x-1/2 z-10 pointer-events-none">
-        <div className="absolute inset-0 border-x-4 border-primary/40 bg-primary/5 shadow-[0_0_50px_rgba(237,0,140,0.15)]" />
+        <div className="absolute inset-0 border-x-2 border-primary/30 bg-primary/5 shadow-[inset_0_0_100px_rgba(237,0,140,0.1)]" />
       </div>
 
-      {/* Center Line Guides */}
-      <div className="absolute left-1/2 top-0 bottom-0 w-1 bg-secondary z-20 -translate-x-1/2 shadow-[0_0_20px_rgba(247,148,29,0.8)] opacity-50">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-6 rotate-45 border-b-2 border-r-2 border-secondary bg-background" />
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-6 rotate-45 border-t-2 border-l-2 border-secondary bg-background" />
+      {/* NEW: Gala Style Pointer Indicators */}
+      <div className="absolute left-1/2 top-0 bottom-0 w-1 z-20 -translate-x-1/2 pointer-events-none">
+        {/* Central Vertical Beam */}
+        <div className="absolute inset-0 w-full bg-gradient-to-b from-transparent via-secondary/40 to-transparent shadow-[0_0_20px_rgba(247,148,29,0.3)] animate-pulse" />
+        
+        {/* Top Pointer */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 flex flex-col items-center">
+          <svg width="40" height="30" viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-[0_0_10px_rgba(247,148,29,0.8)] animate-bounce">
+            <path d="M20 30L0 0H40L20 30Z" fill="url(#paint0_linear)" />
+            <defs>
+              <linearGradient id="paint0_linear" x1="20" y1="0" x2="20" y2="30" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#F7941D" />
+                <stop offset="1" stopColor="#E27C00" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div className="w-10 h-1 bg-secondary rounded-full blur-[1px] mt-1 opacity-50" />
+        </div>
+
+        {/* Bottom Pointer */}
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex flex-col-reverse items-center">
+          <svg width="40" height="30" viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-[0_0_10px_rgba(247,148,29,0.8)] animate-bounce" style={{ transform: 'rotate(180deg)' }}>
+            <path d="M20 30L0 0H40L20 30Z" fill="url(#paint1_linear)" />
+            <defs>
+              <linearGradient id="paint1_linear" x1="20" y1="0" x2="20" y2="30" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#F7941D" />
+                <stop offset="1" stopColor="#E27C00" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div className="w-10 h-1 bg-secondary rounded-full blur-[1px] mb-1 opacity-50" />
+        </div>
       </div>
 
       <div
