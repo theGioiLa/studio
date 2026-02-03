@@ -9,11 +9,10 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
-    domains: ['s3.mytel.com.mm'],
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'https://s3.mytel.com.mm',
+        hostname: 's3.mytel.com.mm',
         port: '',
         pathname: '/**',
       },
@@ -32,6 +31,24 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'picsum.photos',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'gemini.google.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.googleusercontent.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.google.com',
         port: '',
         pathname: '/**',
       },
