@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -23,6 +22,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
 import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2 } from 'lucide-react';
 import Image from 'next/image';
+import { cn } from '@/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -115,20 +115,6 @@ export default function DisplayPage() {
     return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
 
-  // Handle Pick Winner (Logic Authority)
-  useEffect(() => {
-    if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
-      processingLockRef.current = true;
-      
-      // Delay picking the winner slightly to allow for some "fast" spin loops first
-      const pickTimer = setTimeout(() => {
-        handlePickWinner();
-      }, 4000); 
-
-      return () => clearTimeout(pickTimer);
-    }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId]);
-
   const handlePickWinner = useCallback(async () => {
     if (!employees || !currentPrizeTier) return;
 
@@ -148,7 +134,6 @@ export default function DisplayPage() {
 
     if (eligiblePool.length === 0) eligiblePool = availablePool;
 
-    // Uniform random selection
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
@@ -157,6 +142,17 @@ export default function DisplayPage() {
       lastUpdate: Date.now() 
     });
   }, [employees, currentPrizeTier, gameStateRef]);
+
+  useEffect(() => {
+    if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
+      processingLockRef.current = true;
+      const pickTimer = setTimeout(() => {
+        handlePickWinner();
+      }, 4000); 
+
+      return () => clearTimeout(pickTimer);
+    }
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, handlePickWinner]);
 
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== gameState.currentWinnerId) {
@@ -317,7 +313,7 @@ export default function DisplayPage() {
                    <div className="flex items-center gap-2">
                       <Users className="w-4 h-4 text-primary" />
                       <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
-                        Remaining Pool: <span className="text-white font-bold">{availableCount} / {totalParticipantsCount}</span>
+                        Opportunity Pool: <span className="text-white font-bold">{availableCount} / {totalParticipantsCount}</span>
                       </span>
                    </div>
                 </div>
@@ -333,7 +329,7 @@ export default function DisplayPage() {
               <p className="text-[9px] uppercase font-bold text-white/40 tracking-widest mt-1">Honoring our Award Winners</p>
             </div>
             <div className="px-4 py-2 bg-secondary/20 rounded-xl text-secondary text-sm font-black shadow-[inset_0_0_10px_rgba(255,215,0,0.2)]">
-              {totalWinnersCount} / {totalAwardCapacity}
+              {totalWinnersCount} / {totalParticipantsCount}
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
@@ -342,7 +338,6 @@ export default function DisplayPage() {
         </aside>
       </main>
 
-      {/* Winner Reveal Modal */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_150px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[4rem] [&_button[aria-label='Close']]:hidden z-[100]">
           <DialogHeader className="p-10 border-b border-white/5 bg-primary/10">
