@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, Suspense, useMemo, useState } from 'react';
@@ -14,7 +15,7 @@ import {
 } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2 } from 'lucide-react';
+import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -47,20 +48,19 @@ function RemoteContent() {
   const totalAwardCapacity = useMemo(() => prizes?.reduce((acc, p) => acc + (p.quantity || 0), 0) || 0, [prizes]);
   const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
 
-  // Sync optimistic state with actual Firestore state
+  // Sync state with actual Firestore
   useEffect(() => {
-    if (gameState?.isSpinning) {
+    if (gameState?.isSpinning || !!gameState?.currentWinnerId || gameState?.showResult) {
       setIsOptimisticSpinning(true);
-    } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
+    } else {
       setIsOptimisticSpinning(false);
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, gameState?.showResult]);
 
   const isSpinDisabled = 
     isGalaComplete || 
     isOptimisticSpinning || 
-    gameState?.showResult || 
-    !!gameState?.currentWinnerId;
+    isUserLoading;
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,9 +76,9 @@ function RemoteContent() {
   const handleSpin = () => {
     if (isSpinDisabled || !loggedInVip) return;
     
-    // Immediate feedback
+    // Immediate feedback pattern
     setIsOptimisticSpinning(true);
-    navigator.vibrate?.(200);
+    if (navigator.vibrate) navigator.vibrate(200);
   
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
@@ -92,24 +92,24 @@ function RemoteContent() {
   if (!loggedInVip) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm flex flex-col items-center">
-          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mb-8 border border-primary/20">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm">
+          <div className="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center mb-8 border-2 border-primary/20 mx-auto shadow-[0_0_30px_rgba(237,0,140,0.2)]">
             <Lock className="w-10 h-10 text-primary" />
           </div>
-          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Remote</h1>
-          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Login to Control Ceremony</p>
-          <form onSubmit={handleLogin} className="space-y-4 w-full">
+          <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter mb-2">VIP Remote</h1>
+          <p className="text-muted-foreground text-xs uppercase tracking-widest mb-10 font-bold opacity-60">Authorize Your Controller</p>
+          <form onSubmit={handleLogin} className="space-y-6">
             <div className="relative">
-              <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
+              <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-primary/40" />
               <Input
-                placeholder="Enter Official ID"
+                placeholder="Official ID"
                 value={vipIdInput}
                 onChange={(e) => setVipIdInput(e.target.value)}
-                className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold"
+                className="bg-white/5 border-white/10 h-16 pl-14 text-xl font-bold rounded-2xl focus:ring-primary"
               />
             </div>
-            {loginError && <div className="text-destructive text-xs font-bold uppercase tracking-widest">{loginError}</div>}
-            <Button type="submit" className="w-full h-14 text-lg font-black bg-primary glow-pink uppercase italic tracking-widest">Authorize Device</Button>
+            {loginError && <div className="text-destructive text-xs font-black uppercase tracking-widest bg-destructive/10 py-3 rounded-xl">{loginError}</div>}
+            <Button type="submit" className="w-full h-16 text-xl font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl">Connect Device</Button>
           </form>
         </motion.div>
       </div>
@@ -117,43 +117,46 @@ function RemoteContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center p-6 relative">
-      <div className="absolute top-6 left-6 z-50">
+    <div className="min-h-screen bg-background flex flex-col items-center p-6 relative overflow-hidden">
+      <div className="absolute top-8 left-8 z-50">
         <Link href="/">
-          <Button variant="ghost" size="sm" className="text-white/40 hover:text-white uppercase text-[10px] font-black tracking-widest gap-2">
-            <ArrowLeft className="w-3 h-3" /> Back
+          <Button variant="ghost" size="sm" className="text-white/40 hover:text-white uppercase text-[10px] font-black tracking-widest gap-2 bg-white/5 rounded-full px-4 h-10">
+            <ArrowLeft className="w-4 h-4" /> Exit
           </Button>
         </Link>
       </div>
 
-      <div className="text-center w-full mt-20 mb-12 flex flex-col items-center">
-        <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
-          <span className="text-primary font-black uppercase tracking-widest text-[10px] flex items-center gap-2"><Crown className="w-3 h-3" /> {loggedInVip.role}</span>
+      <div className="text-center w-full mt-24 mb-12 flex flex-col items-center relative z-10">
+        <div className="inline-flex items-center gap-3 px-6 py-2 rounded-full bg-secondary/10 border border-secondary/30 mb-6 shadow-[0_0_20px_rgba(255,215,0,0.1)]">
+          <Crown className="w-4 h-4 text-secondary" />
+          <span className="text-secondary font-black uppercase tracking-widest text-[11px]">{loggedInVip.role}</span>
         </div>
-        <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter">Welcome, {loggedInVip.name}</h1>
-        <p className="mt-2 text-[10px] text-muted-foreground uppercase font-black tracking-[0.3em]">Device Synchronized</p>
+        <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter leading-tight">Gala Control<br /><span className="text-primary">{loggedInVip.name}</span></h1>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md">
+      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md relative z-10">
         <AnimatePresence mode="wait">
           {isGalaComplete ? (
-            <motion.div key="complete" initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="text-center p-12 bg-card/40 rounded-[3rem] border border-secondary/30 flex flex-col items-center">
-              <CheckCircle2 className="w-20 h-20 text-secondary mb-6" />
-              <h2 className="text-3xl font-black text-white italic uppercase mb-2">Gala Complete</h2>
-              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-[0.2em]">All awards have been presented</p>
+            <motion.div key="complete" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center p-12 bg-card/60 backdrop-blur-2xl rounded-[4rem] border-2 border-secondary/40 flex flex-col items-center shadow-2xl">
+              <CheckCircle2 className="w-24 h-24 text-secondary mb-8 drop-shadow-[0_0_20px_rgba(255,215,0,0.5)]" />
+              <h2 className="text-3xl font-black text-white italic uppercase mb-3">Ceremony Over</h2>
+              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-[0.3em] opacity-60">All awards have been successfully presented</p>
             </motion.div>
-          ) : isOptimisticSpinning || gameState?.showResult ? (
+          ) : isOptimisticSpinning ? (
             <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center">
-              <div className="relative w-48 h-48 flex items-center justify-center mb-8">
+              <div className="relative w-64 h-64 flex items-center justify-center mb-10">
                 <Loader2 className="w-full h-full text-primary animate-spin opacity-20" />
-                <div className="absolute inset-0 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                <Trophy className="absolute w-16 h-16 text-secondary animate-pulse" />
+                <div className="absolute inset-0 border-8 border-primary border-t-transparent rounded-full animate-spin" />
+                <div className="absolute inset-4 border-4 border-secondary/40 border-b-transparent rounded-full animate-[spin_3s_linear_infinite]" />
+                <Sparkles className="absolute w-20 h-20 text-secondary animate-pulse" />
               </div>
-              <div className="space-y-3 flex flex-col items-center">
-                <div className="text-primary text-4xl font-black italic uppercase animate-pulse">
+              <div className="space-y-4">
+                <div className="text-primary text-5xl font-black italic uppercase animate-pulse drop-shadow-[0_0_20px_rgba(237,0,140,0.6)]">
                   {gameState?.showResult ? 'Winner Found!' : 'Spinning...'}
                 </div>
-                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-[0.4em]">Controller Locked</p>
+                <div className="px-8 py-2 bg-white/5 rounded-full inline-block">
+                  <p className="text-[10px] text-muted-foreground uppercase font-black tracking-[0.5em]">Controller Locked</p>
+                </div>
               </div>
             </motion.div>
           ) : (
@@ -162,29 +165,36 @@ function RemoteContent() {
               onClick={handleSpin}
               disabled={isSpinDisabled}
               whileTap={{ scale: 0.9 }}
-              className="w-64 h-64 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black shadow-glow transition-all disabled:opacity-50 relative"
+              className="w-72 h-72 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black shadow-[0_0_60px_rgba(237,0,140,0.5)] transition-all disabled:opacity-30 relative group"
             >
-              <div className="absolute inset-0 rounded-full border-4 border-white/20 animate-ping opacity-20" />
-              <span className="text-5xl italic tracking-tighter">SPIN</span>
-              <span className="text-[10px] uppercase tracking-[0.3em] mt-4 opacity-60">Ready to start</span>
+              <div className="absolute inset-[-15px] rounded-full border-2 border-primary/20 animate-ping" />
+              <div className="absolute inset-[-30px] rounded-full border border-primary/10 animate-[ping_3s_infinite]" />
+              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-white/20 to-transparent opacity-50" />
+              <span className="text-6xl italic tracking-tighter drop-shadow-lg group-active:scale-95 transition-transform">SPIN</span>
+              <span className="text-[11px] uppercase tracking-[0.4em] mt-6 opacity-60 font-black">Release Signal</span>
             </motion.button>
           )}
         </AnimatePresence>
       </div>
 
-      <div className="mt-auto py-8 text-center flex flex-col items-center">
-         <div className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-full border border-white/10">
-            <div className={`w-2 h-2 rounded-full ${gameState ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-            <span className="text-[8px] font-black uppercase tracking-widest text-white/40">Real-time Connection: {gameState ? 'ACTIVE' : 'OFFLINE'}</span>
+      <div className="mt-auto py-12 text-center flex flex-col items-center z-10 w-full">
+         <div className="flex items-center gap-3 px-6 py-3 bg-white/5 rounded-full border border-white/10 backdrop-blur-xl">
+            <div className={`w-3 h-3 rounded-full shadow-[0_0_10px_currentColor] ${gameState ? 'bg-green-500 text-green-500 animate-pulse' : 'bg-red-500 text-red-500'}`} />
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Gala Uplink: {gameState ? 'ACTIVE' : 'OFFLINE'}</span>
          </div>
+         <p className="text-[8px] text-white/20 uppercase font-black tracking-[0.3em] mt-6 italic">MytelPay 2025 • Year-End Review</p>
       </div>
+
+      {/* Background Decor */}
+      <div className="absolute top-[-10%] right-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-10%] left-[-10%] w-[50%] h-[50%] bg-secondary/5 rounded-full blur-[120px] pointer-events-none" />
     </div>
   );
 }
 
 export default function RemotePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center">Initializing Remote...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center text-primary font-black animate-pulse uppercase tracking-[0.5em]">Syncing Controller...</div>}>
       <RemoteContent />
     </Suspense>
   );
