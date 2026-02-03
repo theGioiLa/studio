@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -230,12 +231,10 @@ export default function DisplayPage() {
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    // Robust locking mechanism
     if (!user || isProcessingRef.current) return;
-    if (gameState?.currentWinnerId) return; // Already has a winner
-    if (!gameState?.isSpinning) return; // Not spinning
+    if (gameState?.currentWinnerId) return; 
+    if (!gameState?.isSpinning) return; 
     
-    // Check if this specific spin event was already processed
     if (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate) return;
     
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
@@ -250,18 +249,25 @@ export default function DisplayPage() {
     lastProcessedSpinRef.current = gameState?.lastUpdate || null;
 
     try {
-      const result = await selectWinner({ employees: participants });
-      if (result.winnerId) {
-        const winnerData = participants.find(e => e.id === result.winnerId);
-        if (!winnerData) {
-          isProcessingRef.current = false;
-          return;
-        }
-        
+      // AI Selection with a timeout/race to ensure it doesn't spin forever
+      const aiPromise = selectWinner({ employees: participants });
+      const timeoutPromise = new Promise<{winnerId?: string}>((resolve) => setTimeout(() => resolve({}), 5000));
+      
+      const result = await Promise.race([aiPromise, timeoutPromise]);
+      
+      // Fallback to purely random if AI timed out
+      let winnerId = result.winnerId;
+      if (!winnerId) {
+        const randomIndex = Math.floor(Math.random() * participants.length);
+        winnerId = participants[randomIndex].id;
+      }
+
+      const winnerData = participants.find(e => e.id === winnerId);
+      if (winnerId && winnerData) {
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
-          employeeId: result.winnerId,
+          employeeId: winnerId,
           name: winnerData.name,
           imageUrl: winnerData.imageUrl,
           chibiImageUrl: winnerData.chibiImageUrl,
@@ -273,10 +279,10 @@ export default function DisplayPage() {
           prizeValue: currentPrizeTier?.valueMMK || 0
         }, { merge: true });
         
-        updateDocumentNonBlocking(doc(db, 'employees', result.winnerId), { status: 'won' });
+        updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
         updateDocumentNonBlocking(gameStateRef, { 
           isSpinning: false, 
-          currentWinnerId: result.winnerId, 
+          currentWinnerId: winnerId, 
           lastUpdate: Date.now() 
         });
       } else {
@@ -289,21 +295,35 @@ export default function DisplayPage() {
     }
   }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, toast]);
 
-  // Trigger processing after a delay (to let the UI show spinning)
+  // Timing logic for the spin process
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
-      const timer = setTimeout(() => {
+      // Initial suspense delay (decreased for faster feedback)
+      const processTimer = setTimeout(() => {
         handleProcessWinner();
-      }, 5000);
-      return () => clearTimeout(timer);
+      }, 4000);
+
+      // Hard safety cap: 15 seconds max spinning
+      const safetyTimer = setTimeout(() => {
+        if (isProcessingRef.current && !gameState?.currentWinnerId) {
+          // If still processing after 15s, something is stuck
+          updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+          isProcessingRef.current = false;
+          toast({ variant: "destructive", title: "Spin Timeout", description: "The system took too long. Please try again." });
+        }
+      }, 15000);
+
+      return () => {
+        clearTimeout(processTimer);
+        clearTimeout(safetyTimer);
+      };
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner, gameStateRef, toast]);
 
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && !showWinnerDialog) {
       setShowWinnerDialog(true);
       updateDocumentNonBlocking(gameStateRef, { showResult: true, lastUpdate: Date.now() });
-      // Keep isProcessingRef true until dialog is handled to prevent double triggers
     }
   }, [gameState?.currentWinnerId, gameStateRef, showWinnerDialog]);
 
@@ -316,7 +336,6 @@ export default function DisplayPage() {
       lastUpdate: Date.now() 
     });
     setSpinParticipants([]);
-    // Reset process lock only after user closes the dialog
     isProcessingRef.current = false;
     lastProcessedSpinRef.current = null;
   };

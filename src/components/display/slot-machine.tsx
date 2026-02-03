@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
@@ -48,13 +49,15 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       if (totalSetWidth === 0) return;
 
       if (isSpinning) {
-        currentX -= 85; 
+        // Constant high-speed spin
+        currentX -= 95; 
         if (currentX < -(totalSetWidth * 5)) {
           currentX += totalSetWidth;
         }
         setScrollX(currentX);
         animationFrame = requestAnimationFrame(animate);
       } else if (winnerId) {
+        // Stopping logic with easing
         const winnerIndex = employees.findIndex(e => e.id === winnerId);
         if (winnerIndex !== -1) {
           let targetX = computedTargetX;
@@ -65,13 +68,14 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
             setComputedTargetX(targetX);
           }
 
-          const diff = targetX - currentX;
+          const diff = targetX! - currentX;
           if (Math.abs(diff) > 1) {
-            currentX += diff * 0.45; 
+            // Smooth easing into the target
+            currentX += diff * 0.15; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
           } else {
-            setScrollX(targetX);
+            setScrollX(targetX!);
             if (onFinish && finishedForId !== winnerId) {
               setFinishedForId(winnerId);
               setTimeout(onFinish, 100);
