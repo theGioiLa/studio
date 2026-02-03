@@ -492,11 +492,11 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Official ID</Label>
-                  <Input disabled={!!editingEmployee} value={newEmp.id} onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} className="bg-white/5 border-white/10" />
+                  <Input disabled={!!editingEmployee} value={newEmp.id || ''} onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} className="bg-white/5 border-white/10" />
                 </div>
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Full Name</Label>
-                  <Input value={newEmp.name} onChange={(e) => setNewEmp({...newEmp, name: e.target.value})} className="bg-white/5 border-white/10" />
+                  <Input value={newEmp.name || ''} onChange={(e) => setNewEmp({...newEmp, name: e.target.value})} className="bg-white/5 border-white/10" />
                 </div>
               </div>
               <div className="grid gap-2">
@@ -509,7 +509,7 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Title</Label>
-                  <Input value={newEmp.title} onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} className="bg-white/5 border-white/10" />
+                  <Input value={newEmp.title || ''} onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} className="bg-white/5 border-white/10" />
                 </div>
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Role</Label>
@@ -528,7 +528,7 @@ export default function AdminPage() {
                  <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Original Photo URL</Label>
                   <div className="flex gap-2">
-                    <Input value={newEmp.imageUrl} onChange={(e) => setNewEmp({...newEmp, imageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste URL..." />
+                    <Input value={newEmp.imageUrl || ''} onChange={(e) => setNewEmp({...newEmp, imageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste URL..." />
                     <div className="w-10 h-10 rounded-md border border-white/10 bg-white/5 flex items-center justify-center shrink-0 overflow-hidden">
                       {newEmp.imageUrl ? <Image src={newEmp.imageUrl} alt="preview" width={40} height={40} className="object-cover" /> : <ImageIcon className="w-4 h-4 text-white/20" />}
                     </div>
@@ -537,7 +537,7 @@ export default function AdminPage() {
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">AI Chibi Photo URL</Label>
                   <div className="flex gap-2">
-                    <Input value={newEmp.chibiImageUrl} onChange={(e) => setNewEmp({...newEmp, chibiImageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste Chibi URL..." />
+                    <Input value={newEmp.chibiImageUrl || ''} onChange={(e) => setNewEmp({...newEmp, chibiImageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste Chibi URL..." />
                     <div className="w-10 h-10 rounded-md border border-secondary/20 bg-secondary/5 flex items-center justify-center shrink-0 overflow-hidden">
                       {newEmp.chibiImageUrl ? <Image src={newEmp.chibiImageUrl} alt="preview" width={40} height={40} className="object-cover" /> : <Sparkles className="w-4 h-4 text-secondary/20" />}
                     </div>
@@ -564,31 +564,31 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Prize ID</Label>
-                  <Input value={newPrize.id} onChange={(e) => setNewPrize({...newPrize, id: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. prize-1st" />
+                  <Input value={newPrize.id || ''} onChange={(e) => setNewPrize({...newPrize, id: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. prize-1st" />
                 </div>
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Emoji Icon</Label>
-                  <Input value={newPrize.icon} onChange={(e) => setNewPrize({...newPrize, icon: e.target.value})} className="bg-white/5 border-white/10" />
+                  <Input value={newPrize.icon || ''} onChange={(e) => setNewPrize({...newPrize, icon: e.target.value})} className="bg-white/5 border-white/10" />
                 </div>
               </div>
               
               <div className="grid gap-2">
                 <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Prize Name</Label>
-                <Input value={newPrize.name} onChange={(e) => setNewPrize({...newPrize, name: e.target.value})} className="bg-white/5 border-white/10" />
+                <Input value={newPrize.name || ''} onChange={(e) => setNewPrize({...newPrize, name: e.target.value})} className="bg-white/5 border-white/10" />
               </div>
               
               <div className="grid grid-cols-3 gap-4">
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Value (MMK)</Label>
-                  <Input type="number" value={newPrize.valueMMK} onChange={(e) => setNewPrize({...newPrize, valueMMK: Number(e.target.value)})} className="bg-white/5 border-white/10" />
+                  <Input type="number" value={newPrize.valueMMK ?? 0} onChange={(e) => setNewPrize({...newPrize, valueMMK: Number(e.target.value)})} className="bg-white/5 border-white/10" />
                 </div>
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Quantity</Label>
-                  <Input type="number" value={newPrize.quantity} onChange={(e) => setNewPrize({...newPrize, quantity: Number(e.target.value)})} className="bg-white/5 border-white/10" />
+                  <Input type="number" value={newPrize.quantity ?? 0} onChange={(e) => setNewPrize({...newPrize, quantity: Number(e.target.value)})} className="bg-white/5 border-white/10" />
                 </div>
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Rank (1=Top)</Label>
-                  <Input type="number" value={newPrize.rank} onChange={(e) => setNewPrize({...newPrize, rank: Number(e.target.value)})} className="bg-white/5 border-white/10" />
+                  <Input type="number" value={newPrize.rank ?? 0} onChange={(e) => setNewPrize({...newPrize, rank: Number(e.target.value)})} className="bg-white/5 border-white/10" />
                 </div>
               </div>
 
