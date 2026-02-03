@@ -20,7 +20,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, AlertTriangle, Trophy, Home, X, CheckCircle2, Sparkles, Coins } from 'lucide-react';
+import { RefreshCcw, Home, X, CheckCircle2, Trophy, Coins } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import Image from 'next/image';
 import { employees as rawEmployees } from './employees';
@@ -78,7 +78,6 @@ export default function DisplayPage() {
   const lastProcessedSpinRef = useRef<number | null>(null);
   const hasResetStaleState = useRef(false);
   const employeesRefInternal = useRef<Employee[]>([]);
-  const winnersCountRef = useRef(0);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -122,17 +121,12 @@ export default function DisplayPage() {
     }
   }, [employees]);
 
-  useEffect(() => {
-    if (winners) {
-      winnersCountRef.current = winners.length;
-    }
-  }, [winners]);
-
   const winningEmployee = useMemo(() => {
     if (!gameState?.currentWinnerId || !employees) return null;
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
+  // Handle stale spinning state on mount
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -142,6 +136,7 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
+  // Seed initial data
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || isLoadingEmployees) return;
@@ -183,6 +178,7 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, db, gameStateRef, gameState, prizes]);
 
+  // Calculate participants for the current spin
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
       const available = employees.filter(e => e.status === 'available');
@@ -192,7 +188,6 @@ export default function DisplayPage() {
         : available;
 
       const finalPool = pool.length > 0 ? pool : available;
-
       if (finalPool.length > 0) setSpinParticipants(finalPool);
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
@@ -214,7 +209,14 @@ export default function DisplayPage() {
       employeesSnap.forEach(e => updateDocumentNonBlocking(doc(db, 'employees', e.id), { status: 'available' }));
       const vipUsageSnap = await getDocs(collection(db, 'vipUsage'));
       vipUsageSnap.forEach(v => deleteDocumentNonBlocking(doc(db, 'vipUsage', v.id)));
-      updateDocumentNonBlocking(gameStateRef, { isSpinning: false, showResult: false, triggerBy: '', currentWinnerId: '', activeVip: '', lastUpdate: Date.now() });
+      updateDocumentNonBlocking(gameStateRef, { 
+        isSpinning: false, 
+        showResult: false, 
+        triggerBy: '', 
+        currentWinnerId: '', 
+        activeVip: '', 
+        lastUpdate: Date.now() 
+      });
       setSpinParticipants([]);
       setShowWinnerDialog(false);
       isProcessingRef.current = false;
@@ -228,23 +230,34 @@ export default function DisplayPage() {
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (!user || isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) return;
+    // Robust locking mechanism
+    if (!user || isProcessingRef.current) return;
+    if (gameState?.currentWinnerId) return; // Already has a winner
+    if (!gameState?.isSpinning) return; // Not spinning
+    
+    // Check if this specific spin event was already processed
+    if (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate) return;
     
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
     if (participants.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      toast({ variant: "destructive", title: "No Available Winners", description: "All participants in the current pool have already won." });
+      toast({ variant: "destructive", title: "No Available Winners", description: "All eligible participants have already won." });
       return;
     }
     
     isProcessingRef.current = true;
     lastProcessedSpinRef.current = gameState?.lastUpdate || null;
+
     try {
       const result = await selectWinner({ employees: participants });
       if (result.winnerId) {
         const winnerData = participants.find(e => e.id === result.winnerId);
-        if (!winnerData) return;
+        if (!winnerData) {
+          isProcessingRef.current = false;
+          return;
+        }
+        
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -259,8 +272,13 @@ export default function DisplayPage() {
           prizeName: currentPrizeTier?.name || 'Gala Award',
           prizeValue: currentPrizeTier?.valueMMK || 0
         }, { merge: true });
+        
         updateDocumentNonBlocking(doc(db, 'employees', result.winnerId), { status: 'won' });
-        updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: result.winnerId, lastUpdate: Date.now() });
+        updateDocumentNonBlocking(gameStateRef, { 
+          isSpinning: false, 
+          currentWinnerId: result.winnerId, 
+          lastUpdate: Date.now() 
+        });
       } else {
         updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
         isProcessingRef.current = false;
@@ -269,28 +287,38 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate, currentPrizeTier, toast]);
+  }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, toast]);
 
+  // Trigger processing after a delay (to let the UI show spinning)
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
-      const timer = setTimeout(() => { if (!isProcessingRef.current) handleProcessWinner(); }, 5000);
+      const timer = setTimeout(() => {
+        handleProcessWinner();
+      }, 5000);
       return () => clearTimeout(timer);
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner]);
 
   const handleSpinFinish = useCallback(() => {
-    if (gameState?.currentWinnerId) {
+    if (gameState?.currentWinnerId && !showWinnerDialog) {
       setShowWinnerDialog(true);
       updateDocumentNonBlocking(gameStateRef, { showResult: true, lastUpdate: Date.now() });
-      setTimeout(() => { isProcessingRef.current = false; }, 1000);
+      // Keep isProcessingRef true until dialog is handled to prevent double triggers
     }
-  }, [gameState?.currentWinnerId, gameStateRef]);
+  }, [gameState?.currentWinnerId, gameStateRef, showWinnerDialog]);
 
   const closeWinnerDialog = () => {
     setShowWinnerDialog(false);
-    updateDocumentNonBlocking(gameStateRef, { currentWinnerId: '', showResult: false, triggerBy: '', lastUpdate: Date.now() });
+    updateDocumentNonBlocking(gameStateRef, { 
+      currentWinnerId: '', 
+      showResult: false, 
+      triggerBy: '', 
+      lastUpdate: Date.now() 
+    });
     setSpinParticipants([]);
+    // Reset process lock only after user closes the dialog
     isProcessingRef.current = false;
+    lastProcessedSpinRef.current = null;
   };
 
   const currentWinnerHistory = useMemo(() => {
