@@ -24,17 +24,18 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const [scrollX, setScrollX] = useState(0);
   const [randomOffset, setRandomOffset] = useState(0);
   const [finishedForId, setFinishedForId] = useState<string | null>(null);
+  const [computedTargetX, setComputedTargetX] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const itemWidth = 320; 
   
   // Create a long repeated list for continuous spinning effect
-  const repeatedEmployees = [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees];
+  const repeatedEmployees = [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees];
   
   useEffect(() => {
     if (isSpinning) {
-      // Add a slight random jitter within the card for a natural stop position
-      setRandomOffset((Math.random() - 0.5) * 80);
+      setRandomOffset((Math.random() - 0.5) * 60);
       setFinishedForId(null);
+      setComputedTargetX(null);
     }
   }, [isSpinning]);
 
@@ -48,8 +49,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
       if (isSpinning) {
         // High speed continuous spin
-        currentX -= 70; 
-        if (currentX < -(totalSetWidth * 4)) {
+        currentX -= 75; 
+        // Loop back if we've gone too far to keep the list "infinite"
+        if (currentX < -(totalSetWidth * 5)) {
           currentX += totalSetWidth;
         }
         setScrollX(currentX);
@@ -57,18 +59,25 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       } else if (winnerId) {
         const winnerIndex = employees.findIndex(e => e.id === winnerId);
         if (winnerIndex !== -1) {
-          // Calculate exact target position (centering the card)
-          const targetX = -( (employees.length * 3 + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
-          
-          // Smooth deceleration
+          // Calculate targetX only once when we stop spinning
+          let targetX = computedTargetX;
+          if (targetX === null) {
+            const currentPosIndex = Math.abs(currentX) / itemWidth;
+            // Ensure target is at least 1.5 sets ahead to allow for a smooth but fast deceleration
+            const targetSet = Math.ceil(currentPosIndex / employees.length) + 1;
+            targetX = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
+            setComputedTargetX(targetX);
+          }
+
+          // Rapid deceleration
           const diff = targetX - currentX;
-          if (Math.abs(diff) > 0.5) {
-            currentX += diff * 0.05; 
+          if (Math.abs(diff) > 1) {
+            // Increased from 0.05 to 0.12 for a much snappier stop
+            currentX += diff * 0.12; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
           } else {
             setScrollX(targetX);
-            // Trigger finish callback only once per winnerId
             if (onFinish && finishedForId !== winnerId) {
               setFinishedForId(winnerId);
               onFinish();
@@ -80,7 +89,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
     animationFrame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrame);
-  }, [isSpinning, winnerId, employees, itemWidth, scrollX, randomOffset, onFinish, finishedForId]);
+  }, [isSpinning, winnerId, employees, itemWidth, scrollX, randomOffset, onFinish, finishedForId, computedTargetX]);
 
   return (
     <div className="relative w-full h-[550px] overflow-hidden">
@@ -129,7 +138,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           <div
             key={`${emp.id}-${idx}`}
             className={cn(
-              "w-[300px] h-[420px] mx-[10px] bg-card rounded-[2rem] overflow-hidden border-2 border-white/10 relative shrink-0 transition-all duration-700 ease-out",
+              "w-[300px] h-[420px] mx-[10px] bg-card rounded-[2rem] overflow-hidden border-2 border-white/10 relative shrink-0 transition-all duration-500 ease-out",
               emp.id === winnerId && !isSpinning && "border-secondary glow-gold scale-110 z-30 shadow-[0_0_80px_rgba(247,148,29,0.6)]"
             )}
           >
