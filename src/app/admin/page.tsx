@@ -37,6 +37,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ArrowLeft, 
   UserPlus, 
@@ -52,7 +54,8 @@ import {
   Sparkles,
   Trophy,
   Plus,
-  Coins
+  Coins,
+  CheckCircle2
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -77,6 +80,7 @@ interface Prize {
   valueMMK: number;
   quantity: number;
   rank: number;
+  eligibleEmployeeIds?: string[];
 }
 
 const ROLE_PRIORITY: Record<string, number> = {
@@ -134,8 +138,10 @@ export default function AdminPage() {
   });
 
   const [newPrize, setNewPrize] = useState<Partial<Prize>>({
-    id: '', name: '', icon: '🎁', valueMMK: 0, quantity: 1, rank: 3
+    id: '', name: '', icon: '🎁', valueMMK: 0, quantity: 1, rank: 3, eligibleEmployeeIds: []
   });
+
+  const [prizeSearchQuery, setPrizeSearchQuery] = useState('');
 
   useEffect(() => {
     if (!isAuthLoading && !user) {
@@ -235,8 +241,9 @@ export default function AdminPage() {
   };
 
   const resetPrizeForm = () => {
-    setNewPrize({ id: '', name: '', icon: '🎁', valueMMK: 0, quantity: 1, rank: 3 });
+    setNewPrize({ id: '', name: '', icon: '🎁', valueMMK: 0, quantity: 1, rank: 3, eligibleEmployeeIds: [] });
     setEditingPrize(null);
+    setPrizeSearchQuery('');
   };
 
   const openEditEmp = (emp: Employee) => {
@@ -247,9 +254,25 @@ export default function AdminPage() {
 
   const openEditPrize = (prize: Prize) => {
     setEditingPrize(prize);
-    setNewPrize(prize);
+    setNewPrize({ ...prize, eligibleEmployeeIds: prize.eligibleEmployeeIds || [] });
     setIsPrizeDialogOpen(true);
   };
+
+  const togglePrizeEligibility = (empId: string) => {
+    const currentList = newPrize.eligibleEmployeeIds || [];
+    if (currentList.includes(empId)) {
+      setNewPrize({ ...newPrize, eligibleEmployeeIds: currentList.filter(id => id !== empId) });
+    } else {
+      setNewPrize({ ...newPrize, eligibleEmployeeIds: [...currentList, empId] });
+    }
+  };
+
+  const filteredEmployeesForPrize = useMemo(() => {
+    if (!employees) return [];
+    if (!prizeSearchQuery) return employees;
+    const q = prizeSearchQuery.toLowerCase();
+    return employees.filter(e => e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q));
+  }, [employees, prizeSearchQuery]);
 
   if (!isAuthorized) {
     return (
@@ -323,7 +346,7 @@ export default function AdminPage() {
                   <SelectItem value="VIP1">VIP1 (Staff)</SelectItem>
                 </SelectContent>
               </Select>
-              <Button onClick={() => setIsEmpDialogOpen(true)} className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest h-12 px-6">
+              <Button onClick={() => { resetEmpForm(); setIsEmpDialogOpen(true); }} className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest h-12 px-6">
                 <UserPlus className="w-4 h-4 mr-2" /> Add Member
               </Button>
             </div>
@@ -380,14 +403,14 @@ export default function AdminPage() {
           <TabsContent value="prizes" className="space-y-6">
             <div className="flex justify-between items-center">
                <h2 className="text-2xl font-black italic uppercase text-secondary">Award Inventory</h2>
-               <Button onClick={() => setIsPrizeDialogOpen(true)} className="bg-secondary hover:bg-secondary/90 text-black font-black uppercase italic tracking-widest h-12">
+               <Button onClick={() => { resetPrizeForm(); setIsPrizeDialogOpen(true); }} className="bg-secondary hover:bg-secondary/90 text-black font-black uppercase italic tracking-widest h-12">
                  <Plus className="w-4 h-4 mr-2" /> Add Prize Tier
                </Button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {sortedPrizes.map((prize) => (
-                <div key={prize.id} className="bg-card/40 border border-white/5 rounded-[2rem] p-6 hover:border-secondary/30 transition-all group">
+                <div key={prize.id} className="bg-card/40 border border-white/5 rounded-[2rem] p-6 hover:border-secondary/30 transition-all group relative overflow-hidden">
                   <div className="flex justify-between items-start mb-6">
                     <div className="w-14 h-14 bg-secondary/10 rounded-2xl flex items-center justify-center text-3xl">
                       {prize.icon}
@@ -402,9 +425,17 @@ export default function AdminPage() {
                     <Coins className="w-5 h-5" />
                     {prize.valueMMK.toLocaleString()} MMK
                   </div>
-                  <div className="flex justify-between items-center pt-4 border-t border-white/5">
-                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Available Slots</div>
-                    <div className="px-4 py-1 bg-white/5 rounded-full font-black text-white">{prize.quantity}</div>
+                  <div className="space-y-3 pt-4 border-t border-white/5">
+                    <div className="flex justify-between items-center">
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Available Slots</div>
+                      <div className="px-4 py-1 bg-white/5 rounded-full font-black text-white">{prize.quantity}</div>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Whitelist</div>
+                      <div className="text-xs font-bold text-secondary">
+                        {prize.eligibleEmployeeIds?.length ? `${prize.eligibleEmployeeIds.length} Selected` : 'Everyone'}
+                      </div>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -464,39 +495,95 @@ export default function AdminPage() {
 
       {/* Prize Dialog */}
       <ShadDialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
-        <ShadDialogContent className="bg-card border-white/10 text-white">
-          <ShadDialogHeader><ShadDialogTitle className="text-2xl font-black italic uppercase text-secondary">Manage Prize Tier</ShadDialogTitle></ShadDialogHeader>
-          <div className="grid gap-6 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Prize ID</Label>
-                <Input value={newPrize.id} onChange={(e) => setNewPrize({...newPrize, id: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. prize-1st" />
-              </div>
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Emoji Icon</Label>
-                <Input value={newPrize.icon} onChange={(e) => setNewPrize({...newPrize, icon: e.target.value})} className="bg-white/5 border-white/10" />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Prize Name</Label>
-              <Input value={newPrize.name} onChange={(e) => setNewPrize({...newPrize, name: e.target.value})} className="bg-white/5 border-white/10" />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Value (MMK)</Label>
-                <Input type="number" value={newPrize.valueMMK} onChange={(e) => setNewPrize({...newPrize, valueMMK: Number(e.target.value)})} className="bg-white/5 border-white/10" />
-              </div>
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Quantity</Label>
-                <Input type="number" value={newPrize.quantity} onChange={(e) => setNewPrize({...newPrize, quantity: Number(e.target.value)})} className="bg-white/5 border-white/10" />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Rank (1=Top)</Label>
-              <Input type="number" value={newPrize.rank} onChange={(e) => setNewPrize({...newPrize, rank: Number(e.target.value)})} className="bg-white/5 border-white/10" />
-            </div>
+        <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[700px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+          <div className="p-6 border-b border-white/5">
+            <ShadDialogTitle className="text-2xl font-black italic uppercase text-secondary">Manage Prize Tier</ShadDialogTitle>
           </div>
-          <ShadDialogFooter><Button onClick={handleSavePrize} className="w-full bg-secondary text-black font-black uppercase italic tracking-widest h-14">Save Prize Tier</Button></ShadDialogFooter>
+          
+          <ScrollArea className="flex-1 p-6">
+            <div className="grid gap-8">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Prize ID</Label>
+                  <Input value={newPrize.id} onChange={(e) => setNewPrize({...newPrize, id: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. prize-1st" />
+                </div>
+                <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Emoji Icon</Label>
+                  <Input value={newPrize.icon} onChange={(e) => setNewPrize({...newPrize, icon: e.target.value})} className="bg-white/5 border-white/10" />
+                </div>
+              </div>
+              
+              <div className="grid gap-2">
+                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Prize Name</Label>
+                <Input value={newPrize.name} onChange={(e) => setNewPrize({...newPrize, name: e.target.value})} className="bg-white/5 border-white/10" />
+              </div>
+              
+              <div className="grid grid-cols-3 gap-4">
+                <div className="grid gap-2 col-span-1">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Value (MMK)</Label>
+                  <Input type="number" value={newPrize.valueMMK} onChange={(e) => setNewPrize({...newPrize, valueMMK: Number(e.target.value)})} className="bg-white/5 border-white/10" />
+                </div>
+                <div className="grid gap-2 col-span-1">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Quantity</Label>
+                  <Input type="number" value={newPrize.quantity} onChange={(e) => setNewPrize({...newPrize, quantity: Number(e.target.value)})} className="bg-white/5 border-white/10" />
+                </div>
+                <div className="grid gap-2 col-span-1">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Rank (1=Top)</Label>
+                  <Input type="number" value={newPrize.rank} onChange={(e) => setNewPrize({...newPrize, rank: Number(e.target.value)})} className="bg-white/5 border-white/10" />
+                </div>
+              </div>
+
+              <div className="space-y-4 pt-4 border-t border-white/5">
+                <div className="flex justify-between items-center">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-secondary">Eligible Participants (Whitelist)</Label>
+                  <div className="text-[9px] uppercase font-black text-white/40">
+                    {newPrize.eligibleEmployeeIds?.length || 0} / {employees?.length || 0} SELECTED
+                  </div>
+                </div>
+                
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-white/30" />
+                  <Input 
+                    placeholder="Search for whitelist..." 
+                    value={prizeSearchQuery} 
+                    onChange={(e) => setPrizeSearchQuery(e.target.value)}
+                    className="bg-white/5 border-white/10 pl-9 h-10 text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 bg-white/5 rounded-2xl p-4 max-h-60 overflow-y-auto border border-white/5">
+                  {filteredEmployeesForPrize.map(emp => {
+                    const isSelected = newPrize.eligibleEmployeeIds?.includes(emp.id);
+                    return (
+                      <div 
+                        key={emp.id} 
+                        onClick={() => togglePrizeEligibility(emp.id)}
+                        className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-all border ${
+                          isSelected ? 'bg-secondary/10 border-secondary/30' : 'bg-transparent border-transparent hover:bg-white/5'
+                        }`}
+                      >
+                        <Checkbox checked={isSelected} onCheckedChange={() => togglePrizeEligibility(emp.id)} />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[11px] font-bold text-white truncate">{emp.name}</div>
+                          <div className="text-[8px] text-white/40 uppercase font-black truncate">{emp.role} • {emp.id}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {filteredEmployeesForPrize.length === 0 && (
+                    <div className="col-span-2 py-8 text-center text-white/20 text-[10px] uppercase font-bold">No participants found</div>
+                  )}
+                </div>
+                <p className="text-[9px] text-white/30 italic">Only the selected participants will have a chance to win this prize. If nobody is selected, everyone will be eligible.</p>
+              </div>
+            </div>
+          </ScrollArea>
+
+          <div className="p-6 border-t border-white/5">
+            <Button onClick={handleSavePrize} className="w-full bg-secondary text-black font-black uppercase italic tracking-widest h-14 rounded-2xl">
+              Save Prize Tier
+            </Button>
+          </div>
         </ShadDialogContent>
       </ShadDialog>
     </div>

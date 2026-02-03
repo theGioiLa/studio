@@ -84,6 +84,11 @@
         "rank": {
           "type": "number",
           "description": "Priority order (1 for 1st prize, etc.)"
+        },
+        "eligibleEmployeeIds": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Whitelist of employee IDs eligible for this prize."
         }
       },
       "required": ["id", "name", "valueMMK", "quantity", "rank"]
