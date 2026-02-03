@@ -39,11 +39,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   useEffect(() => {
     if (employees.length === 0) return;
 
-    if (isSpinning && !isStopping) {
+    // Phase 1: Constant loop for spinning - ONLY if no winnerId yet
+    if (isSpinning && !winnerId && !isStopping) {
       setShowWinnerUI(false);
-      setIsStopping(false);
-      
-      // Phase 1: Constant loop for spinning
       controls.start({
         x: [0, -fullLoopWidth],
         transition: {
@@ -54,8 +52,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           }
         }
       });
-    } else if (winnerId && !showWinnerUI && isSpinning) {
-      // Transition to stop
+    } 
+    // Phase 2: Transition to stop at the specific winner once winnerId is provided
+    else if (isSpinning && winnerId && !isStopping && !showWinnerUI) {
       setIsStopping(true);
       
       const winnerIndex = employees.findIndex(e => e.id === winnerId);
@@ -69,7 +68,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           x: targetX,
           transition: {
             duration: 6,
-            ease: [0.23, 1, 0.32, 1], // Casino-style deceleration
+            ease: [0.23, 1, 0.32, 1], // Casino-style deceleration curve
           }
         }).then(() => {
           setShowWinnerUI(true);
@@ -77,8 +76,10 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           if (onFinish) onFinish();
         });
       }
-    } else if (!isSpinning && !winnerId) {
-      // Reset position if needed
+    } 
+    // Phase 3: Reset state when not spinning
+    else if (!isSpinning && !winnerId) {
+      controls.stop();
       controls.set({ x: 0 });
       setShowWinnerUI(false);
       setIsStopping(false);

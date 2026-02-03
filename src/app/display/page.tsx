@@ -309,6 +309,7 @@ export default function DisplayPage() {
                   )}
                 </div>
 
+                {/* Statistical Counters */}
                 <div className="flex flex-col items-center gap-4">
                   <div className="flex items-center gap-4 px-6 py-3 bg-white/5 border border-white/10 rounded-full backdrop-blur-xl">
                     <div className="flex items-center gap-2 border-r border-white/10 pr-4">
