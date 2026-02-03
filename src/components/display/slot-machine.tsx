@@ -33,7 +33,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   // Create a stable list for the carousel
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    const repeats = 20; // Enough to loop
+    const repeats = 20; 
     return Array(repeats).fill(employees).flat();
   }, [employees]);
   
@@ -42,7 +42,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       randomOffsetRef.current = (Math.random() - 0.5) * 80;
       finishedForIdRef.current = null;
       targetXRef.current = null;
-      setShowWinnerUI(false); // Hide label immediately when spinning starts
+      setShowWinnerUI(false); 
     }
   }, [isSpinning]);
 
@@ -52,7 +52,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
     const animate = () => {
       if (isSpinning) {
-        // Rapid constant spin
+        // Constant rapid spin
         scrollRef.current -= 80; 
         if (scrollRef.current < -(totalSetWidth * 5)) {
           scrollRef.current += totalSetWidth;
@@ -69,16 +69,20 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           }
 
           const diff = targetXRef.current! - scrollRef.current;
+          // Smooth deceleration
           if (Math.abs(diff) > 0.5) {
             scrollRef.current += diff * 0.08; 
             setScrollX(scrollRef.current);
             animationFrameRef.current = requestAnimationFrame(animate);
           } else {
+            // Animation finished
             scrollRef.current = targetXRef.current!;
             setScrollX(scrollRef.current);
+            
             if (finishedForIdRef.current !== winnerId) {
               finishedForIdRef.current = winnerId;
-              setShowWinnerUI(true); // ONLY show label when animation stops
+              // CRITICAL: Only show the UI labels after the scroll is complete
+              setShowWinnerUI(true); 
               if (onFinish) onFinish();
             }
           }
@@ -134,37 +138,42 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         className="flex items-center absolute h-full px-[50%] will-change-transform"
         style={{ transform: `translateX(${scrollX}px)` }}
       >
-        {repeatedEmployees.map((emp, idx) => (
-          <div
-            key={`${emp.id}-${idx}`}
-            className={cn(
-              "w-[260px] h-[360px] mx-[10px] bg-card rounded-[2.5rem] overflow-hidden border-2 border-white/5 relative shrink-0 transition-all duration-300",
-              showWinnerUI && emp.id === winnerId && "border-secondary glow-gold scale-110 z-30 shadow-[0_0_80px_rgba(247,148,29,0.4)]"
-            )}
-          >
-            <div className="relative w-full h-full">
-              <Image 
-                src={emp.imageUrl} 
-                alt={emp.name} 
-                fill 
-                className="object-cover"
-                sizes="260px"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
-              
-              <div className="absolute bottom-0 left-0 right-0 p-8 text-white">
-                <h3 className="text-2xl font-black tracking-tight uppercase italic text-gold leading-none">{emp.name}</h3>
-                <p className="text-[10px] text-primary font-bold uppercase tracking-[0.2em] mt-3">{emp.title}</p>
-              </div>
-              
-              {showWinnerUI && emp.id === winnerId && (
-                <div className="absolute top-8 right-8 bg-secondary text-black font-black px-6 py-2 rounded-full text-[10px] uppercase italic animate-pulse glow-gold border border-white/20">
-                  WINNER
-                </div>
+        {repeatedEmployees.map((emp, idx) => {
+          const isWinner = emp.id === winnerId;
+          const shouldShowHighlight = showWinnerUI && isWinner;
+          
+          return (
+            <div
+              key={`${emp.id}-${idx}`}
+              className={cn(
+                "w-[260px] h-[360px] mx-[10px] bg-card rounded-[2.5rem] overflow-hidden border-2 border-white/5 relative shrink-0 transition-all duration-300",
+                shouldShowHighlight && "border-secondary glow-gold scale-110 z-30 shadow-[0_0_80px_rgba(247,148,29,0.4)]"
               )}
+            >
+              <div className="relative w-full h-full">
+                <Image 
+                  src={emp.imageUrl} 
+                  alt={emp.name} 
+                  fill 
+                  className="object-cover"
+                  sizes="260px"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+                
+                <div className="absolute bottom-0 left-0 right-0 p-8 text-white">
+                  <h3 className="text-2xl font-black tracking-tight uppercase italic text-gold leading-none">{emp.name}</h3>
+                  <p className="text-[10px] text-primary font-bold uppercase tracking-[0.2em] mt-3">{emp.title}</p>
+                </div>
+                
+                {shouldShowHighlight && (
+                  <div className="absolute top-8 right-8 bg-secondary text-black font-black px-6 py-2 rounded-full text-[10px] uppercase italic animate-pulse glow-gold border border-white/20">
+                    WINNER
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Side Fade Gradients */}

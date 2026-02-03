@@ -401,7 +401,7 @@ export default function DisplayPage() {
       </footer>
 
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button.absolute]:hidden">
+        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_.absolute.right-4]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
             <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
             <DialogDescription className="text-white/60 text-center font-bold">The lucky winner of the current prize tier has been selected.</DialogDescription>
@@ -428,11 +428,11 @@ export default function DisplayPage() {
                 <h2 className="text-4xl font-black text-gold uppercase italic mb-1">{currentWinnerData?.name}</h2>
                 <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{currentWinnerData?.department} • {currentWinnerData?.title}</p>
             </div>
-            <div className="mt-10 w-full">
+            <div className="mt-10 w-full min-h-[80px]">
               <Button 
                 onClick={closeWinnerDialog} 
                 disabled={countdown > 0}
-                className="w-full h-16 text-xl font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl flex items-center justify-center gap-3 disabled:opacity-70"
+                className="w-full h-16 text-xl text-white font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl flex items-center justify-center gap-3 disabled:opacity-70"
               >
                 {countdown > 0 ? (
                   <>
