@@ -26,12 +26,11 @@ import {
   TableRow 
 } from '@/components/ui/table';
 import { 
-  Dialog as ShadDialog,
-  DialogContent as ShadDialogContent,
-  DialogHeader as ShadDialogHeader,
-  DialogTitle as ShadDialogTitle,
-  DialogTrigger as ShadDialogTrigger,
-  DialogFooter as ShadDialogFooter
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -54,7 +53,6 @@ import {
   Trophy,
   Plus,
   Coins,
-  CheckCircle2,
   CheckSquare,
   Square
 } from 'lucide-react';
@@ -274,13 +272,11 @@ export default function AdminPage() {
     const allRoleSelected = roleIds.every(id => currentList.includes(id));
 
     if (allRoleSelected) {
-      // Deselect all for this role
       setNewPrize({ 
         ...newPrize, 
         eligibleEmployeeIds: currentList.filter(id => !roleIds.includes(id)) 
       });
     } else {
-      // Select all for this role (avoid duplicates)
       const newList = Array.from(new Set([...currentList, ...roleIds]));
       setNewPrize({ ...newPrize, eligibleEmployeeIds: newList });
     }
@@ -375,9 +371,9 @@ export default function AdminPage() {
                 <SelectContent className="bg-card border-white/10 text-white">
                   <SelectItem value="all">All Roles</SelectItem>
                   <SelectItem value="Super Admin">Super Admin</SelectItem>
-                  <SelectItem value="VVIP">VVIP (Board)</SelectItem>
-                  <SelectItem value="VIP">VIP (Director)</SelectItem>
-                  <SelectItem value="VIP1">VIP1 (Staff)</SelectItem>
+                  <SelectItem value="VVIP">VVIP</SelectItem>
+                  <SelectItem value="VIP">VIP</SelectItem>
+                  <SelectItem value="VIP1">VIP1</SelectItem>
                 </SelectContent>
               </Select>
               <Button onClick={() => { resetEmpForm(); setIsEmpDialogOpen(true); }} className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest h-12 px-6 max-sm:w-full">
@@ -479,79 +475,85 @@ export default function AdminPage() {
       </main>
 
       {/* Employee Dialog */}
-      <ShadDialog open={isEmpDialogOpen} onOpenChange={setIsEmpDialogOpen}>
-        <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[600px] overflow-y-auto max-h-[90vh]">
-          <ShadDialogHeader><ShadDialogTitle className="text-2xl font-black italic uppercase text-primary">{editingEmployee ? 'Update Member' : 'New Participant'}</ShadDialogTitle></ShadDialogHeader>
-          <div className="grid gap-6 py-4">
-            <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Official ID</Label>
-                <Input disabled={!!editingEmployee} value={newEmp.id} onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} className="bg-white/5 border-white/10" />
+      <Dialog open={isEmpDialogOpen} onOpenChange={setIsEmpDialogOpen}>
+        <DialogContent className="bg-card border-white/10 text-white sm:max-w-[600px] overflow-hidden flex flex-col p-0 max-h-[90vh]">
+          <DialogHeader className="p-6 border-b border-white/5">
+            <DialogTitle className="text-2xl font-black italic uppercase text-primary">{editingEmployee ? 'Update Member' : 'New Participant'}</DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="flex-1 p-6">
+            <div className="grid gap-6 py-4">
+              <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
+                <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Official ID</Label>
+                  <Input disabled={!!editingEmployee} value={newEmp.id} onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} className="bg-white/5 border-white/10" />
+                </div>
+                <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Full Name</Label>
+                  <Input value={newEmp.name} onChange={(e) => setNewEmp({...newEmp, name: e.target.value})} className="bg-white/5 border-white/10" />
+                </div>
               </div>
               <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Full Name</Label>
-                <Input value={newEmp.name} onChange={(e) => setNewEmp({...newEmp, name: e.target.value})} className="bg-white/5 border-white/10" />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Department</Label>
-              <Select value={newEmp.department} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
-                <SelectTrigger className="bg-white/5 border-white/10">{SelectValue ? <SelectValue /> : 'Assign Dept'}</SelectTrigger>
-                <SelectContent className="bg-card border-white/10 text-white">{DEPARTMENTS.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Title</Label>
-                <Input value={newEmp.title} onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} className="bg-white/5 border-white/10" />
-              </div>
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Role</Label>
-                <Select value={newEmp.role} onValueChange={(val: any) => setNewEmp({...newEmp, role: val})}>
-                  <SelectTrigger className="bg-white/5 border-white/10"><SelectValue /></SelectTrigger>
-                  <SelectContent className="bg-card border-white/10 text-white">
-                    <SelectItem value="Super Admin">Super Admin</SelectItem>
-                    <SelectItem value="VVIP">VVIP</SelectItem>
-                    <SelectItem value="VIP">VIP</SelectItem>
-                    <SelectItem value="VIP1">VIP1</SelectItem>
-                  </SelectContent>
+                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Department</Label>
+                <Select value={newEmp.department} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
+                  <SelectTrigger className="bg-white/5 border-white/10">{SelectValue ? <SelectValue /> : 'Assign Dept'}</SelectTrigger>
+                  <SelectContent className="bg-card border-white/10 text-white">{DEPARTMENTS.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="grid gap-4">
-               <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Original Photo URL</Label>
-                <div className="flex gap-2">
-                  <Input value={newEmp.imageUrl} onChange={(e) => setNewEmp({...newEmp, imageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste URL..." />
-                  <div className="w-10 h-10 rounded-md border border-white/10 bg-white/5 flex items-center justify-center shrink-0">
-                    {newEmp.imageUrl ? <Image src={newEmp.imageUrl} alt="preview" width={40} height={40} className="object-cover rounded-md" /> : <ImageIcon className="w-4 h-4 text-white/20" />}
+              <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
+                <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Title</Label>
+                  <Input value={newEmp.title} onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} className="bg-white/5 border-white/10" />
+                </div>
+                <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Role</Label>
+                  <Select value={newEmp.role} onValueChange={(val: any) => setNewEmp({...newEmp, role: val})}>
+                    <SelectTrigger className="bg-white/5 border-white/10"><SelectValue /></SelectTrigger>
+                    <SelectContent className="bg-card border-white/10 text-white">
+                      <SelectItem value="Super Admin">Super Admin</SelectItem>
+                      <SelectItem value="VVIP">VVIP</SelectItem>
+                      <SelectItem value="VIP">VIP</SelectItem>
+                      <SelectItem value="VIP1">VIP1</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid gap-4">
+                 <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Original Photo URL</Label>
+                  <div className="flex gap-2">
+                    <Input value={newEmp.imageUrl} onChange={(e) => setNewEmp({...newEmp, imageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste URL..." />
+                    <div className="w-10 h-10 rounded-md border border-white/10 bg-white/5 flex items-center justify-center shrink-0 overflow-hidden">
+                      {newEmp.imageUrl ? <Image src={newEmp.imageUrl} alt="preview" width={40} height={40} className="object-cover" /> : <ImageIcon className="w-4 h-4 text-white/20" />}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid gap-2">
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">AI Chibi Photo URL</Label>
+                  <div className="flex gap-2">
+                    <Input value={newEmp.chibiImageUrl} onChange={(e) => setNewEmp({...newEmp, chibiImageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste Chibi URL..." />
+                    <div className="w-10 h-10 rounded-md border border-secondary/20 bg-secondary/5 flex items-center justify-center shrink-0 overflow-hidden">
+                      {newEmp.chibiImageUrl ? <Image src={newEmp.chibiImageUrl} alt="preview" width={40} height={40} className="object-cover" /> : <Sparkles className="w-4 h-4 text-secondary/20" />}
+                    </div>
                   </div>
                 </div>
               </div>
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">AI Chibi Photo URL</Label>
-                <div className="flex gap-2">
-                  <Input value={newEmp.chibiImageUrl} onChange={(e) => setNewEmp({...newEmp, chibiImageUrl: e.target.value})} className="bg-white/5 border-white/10 flex-1" placeholder="Paste Chibi URL..." />
-                  <div className="w-10 h-10 rounded-md border border-secondary/20 bg-secondary/5 flex items-center justify-center shrink-0">
-                    {newEmp.chibiImageUrl ? <Image src={newEmp.chibiImageUrl} alt="preview" width={40} height={40} className="object-cover rounded-md" /> : <Sparkles className="w-4 h-4 text-secondary/20" />}
-                  </div>
-                </div>
-              </div>
             </div>
-          </div>
-          <ShadDialogFooter><Button onClick={handleSaveEmployee} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">Save Member</Button></ShadDialogFooter>
-        </ShadDialogContent>
-      </ShadDialog>
+          </ScrollArea>
+          <DialogFooter className="p-6 border-t border-white/5">
+            <Button onClick={handleSaveEmployee} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">Save Member</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Prize Dialog */}
-      <ShadDialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
-        <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[750px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+      <Dialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
+        <DialogContent className="bg-card border-white/10 text-white sm:max-w-[750px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
           <div className="p-6 border-b border-white/5">
-            <ShadDialogTitle className="text-2xl font-black italic uppercase text-secondary">Manage Prize Tier</ShadDialogTitle>
+            <DialogTitle className="text-2xl font-black italic uppercase text-secondary">Manage Prize Tier</DialogTitle>
           </div>
           
-          <ScrollArea className="flex-1 p-6">
-            <div className="grid gap-8">
+          <ScrollArea className="flex-1">
+            <div className="p-6 space-y-8">
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Prize ID</Label>
@@ -569,29 +571,29 @@ export default function AdminPage() {
               </div>
               
               <div className="grid grid-cols-3 gap-4">
-                <div className="grid gap-2 col-span-1">
+                <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Value (MMK)</Label>
                   <Input type="number" value={newPrize.valueMMK} onChange={(e) => setNewPrize({...newPrize, valueMMK: Number(e.target.value)})} className="bg-white/5 border-white/10" />
                 </div>
-                <div className="grid gap-2 col-span-1">
+                <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Quantity</Label>
                   <Input type="number" value={newPrize.quantity} onChange={(e) => setNewPrize({...newPrize, quantity: Number(e.target.value)})} className="bg-white/5 border-white/10" />
                 </div>
-                <div className="grid gap-2 col-span-1">
+                <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Rank (1=Top)</Label>
                   <Input type="number" value={newPrize.rank} onChange={(e) => setNewPrize({...newPrize, rank: Number(e.target.value)})} className="bg-white/5 border-white/10" />
                 </div>
               </div>
 
-              <div className="space-y-4 pt-4 border-t border-white/5">
-                <div className="flex justify-between items-center">
+              <div className="space-y-6 pt-4 border-t border-white/5">
+                <div className="flex justify-between items-center sticky top-0 bg-card z-10 pb-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-secondary">Eligible Participants (Whitelist)</Label>
                   <div className="text-[9px] uppercase font-black text-white/40">
                     {newPrize.eligibleEmployeeIds?.length || 0} / {employees?.length || 0} SELECTED
                   </div>
                 </div>
                 
-                <div className="relative">
+                <div className="relative sticky top-10 bg-card z-10 py-2">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-white/30" />
                   <Input 
                     placeholder="Quick search..." 
@@ -601,7 +603,7 @@ export default function AdminPage() {
                   />
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-8">
                   {Object.entries(groupedEmployeesForWhitelist).map(([role, emps]) => {
                     if (emps.length === 0) return null;
                     const roleIds = emps.map(e => e.id);
@@ -614,7 +616,10 @@ export default function AdminPage() {
                           <Button 
                             variant="ghost" 
                             size="sm" 
-                            onClick={() => toggleRoleSelection(role, emps)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              toggleRoleSelection(role, emps);
+                            }}
                             className="h-6 text-[8px] uppercase font-black hover:bg-white/5 text-white/40 hover:text-white"
                           >
                             {allRoleSelected ? <><Square className="w-3 h-3 mr-1" /> Deselect All</> : <><CheckSquare className="w-3 h-3 mr-1" /> Select All</>}
@@ -626,15 +631,22 @@ export default function AdminPage() {
                             return (
                               <div 
                                 key={emp.id} 
-                                onClick={() => togglePrizeEligibility(emp.id)}
-                                className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-all border ${
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  togglePrizeEligibility(emp.id);
+                                }}
+                                className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${
                                   isSelected ? 'bg-secondary/10 border-secondary/30' : 'bg-white/5 border-transparent hover:border-white/10'
                                 }`}
                               >
-                                <Checkbox checked={isSelected} onCheckedChange={() => togglePrizeEligibility(emp.id)} />
+                                <Checkbox 
+                                  checked={isSelected} 
+                                  onCheckedChange={() => togglePrizeEligibility(emp.id)}
+                                  onClick={(e) => e.stopPropagation()} 
+                                />
                                 <div className="flex-1 min-w-0">
                                   <div className="text-[11px] font-bold text-white truncate">{emp.name}</div>
-                                  <div className="text-[8px] text-white/40 uppercase font-black truncate">{emp.id} • {emp.title}</div>
+                                  <div className="text-[8px] text-white/40 uppercase font-black truncate">#{emp.id} • {emp.title}</div>
                                 </div>
                               </div>
                             );
@@ -647,18 +659,18 @@ export default function AdminPage() {
                     <div className="py-8 text-center text-white/20 text-[10px] uppercase font-bold">No participants found</div>
                   )}
                 </div>
-                <p className="text-[9px] text-white/30 italic">Tip: If no participants are selected for a prize, everyone will be eligible by default.</p>
+                <p className="text-[9px] text-white/30 italic pb-4">Tip: If no participants are selected for a prize, everyone will be eligible by default.</p>
               </div>
             </div>
           </ScrollArea>
 
-          <div className="p-6 border-t border-white/5">
-            <Button onClick={handleSavePrize} className="w-full bg-secondary text-black font-black uppercase italic tracking-widest h-14 rounded-2xl">
+          <div className="p-6 border-t border-white/5 bg-card">
+            <Button onClick={handleSavePrize} className="w-full bg-secondary text-black font-black uppercase italic tracking-widest h-14 rounded-2xl glow-gold">
               Save Prize Tier
             </Button>
           </div>
-        </ShadDialogContent>
-      </ShadDialog>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
