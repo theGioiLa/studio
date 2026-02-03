@@ -8,6 +8,7 @@ import {
   useCollection,
   useMemoFirebase, 
   updateDocumentNonBlocking,
+  setDocumentNonBlocking,
   useAuth,
   useUser,
   initiateAnonymousSignIn
@@ -28,6 +29,7 @@ const AUTHORIZED_VIPS = [
 ];
 
 const GLOBAL_WINNER_LIMIT = 15;
+const VIP_SPIN_LIMIT = 2;
 
 function RemoteContent() {
   const db = useFirestore();
@@ -47,15 +49,20 @@ function RemoteContent() {
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
+  const vipUsageRef = useMemoFirebase(() => loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null, [db, loggedInVip]);
   
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees } = useCollection(employeesRef);
   const { data: allWinners } = useCollection(winnersQuery);
+  const { data: vipUsage } = useDoc(vipUsageRef);
 
   const totalWinnersCount = allWinners?.length || 0;
-  const isGalaComplete = totalWinnersCount >= GLOBAL_WINNER_LIMIT;
+  const currentVipSpins = vipUsage?.spinCount || 0;
   
-  const isSpinDisabled = isGalaComplete;
+  const isGalaComplete = totalWinnersCount >= GLOBAL_WINNER_LIMIT;
+  const isVipLimitReached = loggedInVip?.role === 'vip' && currentVipSpins >= VIP_SPIN_LIMIT;
+  
+  const isSpinDisabled = isGalaComplete || isVipLimitReached;
 
   const winnerInfo = useMemo(() => {
     if (!gameState?.currentWinnerId || !gameState?.showResult || !employees) return null;
@@ -93,6 +100,7 @@ function RemoteContent() {
       navigator.vibrate(200);
     }
 
+    // Update global state
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
       showResult: false,
@@ -100,6 +108,14 @@ function RemoteContent() {
       lastUpdate: Date.now(),
       currentWinnerId: ''
     });
+
+    // Track usage for non-admins
+    if (loggedInVip.role !== 'admin' && vipUsageRef) {
+      setDocumentNonBlocking(vipUsageRef, {
+        id: loggedInVip.id,
+        spinCount: currentVipSpins + 1
+      }, { merge: true });
+    }
   };
 
   const isCurrentlyBusy = gameState?.isSpinning || (gameState?.currentWinnerId && !gameState?.showResult);
@@ -169,7 +185,11 @@ function RemoteContent() {
           </div>
           <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {loggedInVip.name}</h1>
           <div className="mt-2 text-[10px] text-muted-foreground uppercase font-black tracking-widest opacity-60">
-            Awards Remaining: {GLOBAL_WINNER_LIMIT - totalWinnersCount}
+            {loggedInVip.role === 'admin' ? (
+              'Unlimited Admin Mode'
+            ) : (
+              `Spins Remaining: ${Math.max(0, VIP_SPIN_LIMIT - currentVipSpins)}`
+            )}
           </div>
         </motion.div>
       </div>
@@ -187,6 +207,19 @@ function RemoteContent() {
               <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Complete</h2>
               <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest leading-relaxed">
                 All {GLOBAL_WINNER_LIMIT} lucky winners have been selected. Thank you for your participation.
+              </p>
+            </motion.div>
+          ) : isVipLimitReached ? (
+            <motion.div
+              key="limit-reached"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex flex-col items-center text-center p-8 bg-card/40 rounded-[2rem] border border-primary/20"
+            >
+              <Trophy className="w-20 h-20 text-primary mb-6 opacity-30" />
+              <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Limit Reached</h2>
+              <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest leading-relaxed">
+                You have used your {VIP_SPIN_LIMIT} allocated spins for this ceremony. 
               </p>
             </motion.div>
           ) : isCurrentlyBusy ? (
@@ -234,7 +267,7 @@ function RemoteContent() {
               >
                 <RefreshCw className="w-6 h-6" />
                 <span className="italic uppercase tracking-widest text-sm">
-                  {isGalaComplete ? 'EVENT COMPLETE' : 'START NEXT SPIN'}
+                  {isGalaComplete ? 'EVENT COMPLETE' : isVipLimitReached ? 'LIMIT REACHED' : 'START NEXT SPIN'}
                 </span>
               </button>
             </motion.div>
@@ -254,7 +287,7 @@ function RemoteContent() {
                 {!isSpinDisabled && <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />}
                 <span className="tracking-tighter italic">{isGalaComplete ? 'END' : 'SPIN'}</span>
                 <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4 text-center px-4">
-                  {isGalaComplete ? 'ALL AWARDS GIVEN' : 'TAP TO START'}
+                  {isGalaComplete ? 'ALL AWARDS GIVEN' : isVipLimitReached ? 'LIMIT REACHED' : 'TAP TO START'}
                 </span>
               </button>
               <div className="mt-8 text-white/40 text-[10px] font-black uppercase tracking-[0.5em]">

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -103,7 +102,7 @@ export default function DisplayPage() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
-  // Cleanup orphaned spinning states on load
+  // Cleanup orphaned spinning states on load to prevent auto-spin
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -200,6 +199,10 @@ export default function DisplayPage() {
       }
     });
 
+    // Reset VIP usage
+    const vipUsageSnap = await getDocs(collection(db, 'vipUsage'));
+    vipUsageSnap.forEach(v => deleteDocumentNonBlocking(doc(db, 'vipUsage', v.id)));
+
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: false,
       showResult: false,
@@ -214,11 +217,11 @@ export default function DisplayPage() {
     isProcessingRef.current = false;
     lastProcessedSpinRef.current = null;
     setTimeout(() => setIsResetting(false), 1000);
-    toast({ title: "Session Reset", description: "All awards history has been cleared." });
+    toast({ title: "Session Reset", description: "All awards history and VIP usage has been cleared." });
   }, [employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    // Check mutex and uniquely identify this spin to avoid double processing
+    // Mutex check to prevent double winners per spin
     if (isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) {
       return;
     }
@@ -278,7 +281,6 @@ export default function DisplayPage() {
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
       const timer = setTimeout(() => {
-        // Final guard before execution
         if (!isProcessingRef.current) {
            handleProcessWinner();
         }
@@ -294,7 +296,6 @@ export default function DisplayPage() {
         showResult: true,
         lastUpdate: Date.now()
       });
-      // Delay resetting processing ref to prevent immediate re-trigger
       setTimeout(() => { isProcessingRef.current = false; }, 1000);
     }
   }, [gameState?.currentWinnerId, gameStateRef]);
@@ -440,17 +441,15 @@ export default function DisplayPage() {
         </div>
       </footer>
 
-      {/* Winner Celebration Dialog */}
       <Dialog open={showWinnerDialog} onOpenChange={setShowWinnerDialog}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem]">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Winner Celebration</DialogTitle>
+            <DialogDescription>A celebratory reveal of the lucky draw winner.</DialogDescription>
+          </DialogHeader>
           <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-secondary/10 pointer-events-none" />
           
           <div className="relative p-12 flex flex-col items-center text-center">
-            <DialogHeader className="sr-only">
-              <DialogTitle>Winner Celebration</DialogTitle>
-              <DialogDescription>A celebratory reveal of the lucky draw winner.</DialogDescription>
-            </DialogHeader>
-
             <div className="absolute top-6 right-6 z-50">
                <Button variant="ghost" size="icon" onClick={closeWinnerDialog} className="text-white/40 hover:text-white rounded-full">
                  <X className="w-8 h-8" />
