@@ -189,32 +189,22 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, db, gameStateRef, gameState, prizes]);
 
+  // Handle pool setup for current spin
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
-      let available = employees.filter(e => e.status === 'available');
-      
-      // Filter by prize whitelist if active
-      if (currentPrizeTier?.eligibleEmployeeIds && currentPrizeTier.eligibleEmployeeIds.length > 0) {
-        available = available.filter(e => currentPrizeTier.eligibleEmployeeIds?.includes(e.id));
-      }
-
+      // Logic update: Always pick from available pool regardless of whitelist
+      const available = employees.filter(e => e.status === 'available');
       if (available.length > 0) setSpinParticipants(available);
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, currentPrizeTier]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees]);
 
+  // Carousel display pool
   const carouselEmployees = useMemo(() => {
     if (spinParticipants.length > 0) return spinParticipants;
-    let pool = employees?.filter(e => e.status === 'available') || [];
-    
-    // Filter carousel to show current potential pool
-    if (currentPrizeTier?.eligibleEmployeeIds && currentPrizeTier.eligibleEmployeeIds.length > 0) {
-      pool = pool.filter(e => currentPrizeTier.eligibleEmployeeIds?.includes(e.id));
-    }
-    
-    return pool;
-  }, [spinParticipants, employees, currentPrizeTier]);
+    return employees?.filter(e => e.status === 'available') || [];
+  }, [spinParticipants, employees]);
 
   const handleReset = useCallback(async () => {
     if (!user) return;
@@ -242,16 +232,11 @@ export default function DisplayPage() {
   const handleProcessWinner = useCallback(async () => {
     if (!user || isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) return;
     
-    let participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
+    const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
-    // Final check for prize whitelist
-    if (currentPrizeTier?.eligibleEmployeeIds && currentPrizeTier.eligibleEmployeeIds.length > 0) {
-      participants = participants.filter(e => currentPrizeTier.eligibleEmployeeIds?.includes(e.id));
-    }
-
     if (participants.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
-      toast({ variant: "destructive", title: "No Eligible Winners", description: `No available employees found in the whitelist for ${currentPrizeTier?.name}` });
+      toast({ variant: "destructive", title: "No Available Winners", description: "All participants have already won or pool is empty." });
       return;
     }
     
@@ -366,11 +351,6 @@ export default function DisplayPage() {
                 {currentPrizeTier && (
                   <div className="flex flex-col items-center gap-2">
                     <div className="text-secondary font-black text-lg italic flex items-center gap-2">Next: {currentPrizeTier.icon} {currentPrizeTier.name}</div>
-                    {currentPrizeTier.eligibleEmployeeIds && currentPrizeTier.eligibleEmployeeIds.length > 0 && (
-                      <div className="px-4 py-1 bg-white/5 border border-white/10 rounded-full text-[9px] font-black uppercase tracking-widest text-white/40 italic">
-                        Restricted Pool Draw
-                      </div>
-                    )}
                   </div>
                 )}
                </div>
