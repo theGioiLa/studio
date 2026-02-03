@@ -78,7 +78,7 @@ export default function DisplayPage() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
-  // Reset stale spinning state on initial load
+  // Reset stale spinning state on initial load to prevent infinite loops from crashes
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -172,8 +172,9 @@ export default function DisplayPage() {
     });
     setSpinParticipants([]);
     setShowWinnerDialog(false);
+    isProcessingRef.current = false;
     setTimeout(() => setIsResetting(false), 1000);
-    toast({ title: "Reset Successful", description: "Session has been cleared." });
+    toast({ title: "Session Reset", description: "The awards history has been cleared." });
   }, [winners, employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
@@ -213,9 +214,11 @@ export default function DisplayPage() {
         });
       } else {
         updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+        isProcessingRef.current = false;
       }
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+      isProcessingRef.current = false;
     }
   }, [employees, db, gameStateRef, user]);
 
@@ -236,6 +239,7 @@ export default function DisplayPage() {
         showResult: true,
         lastUpdate: Date.now()
       });
+      isProcessingRef.current = false;
     }
   }, [gameState?.currentWinnerId, gameStateRef]);
 
@@ -250,7 +254,7 @@ export default function DisplayPage() {
     });
   };
 
-  if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing...</div>;
+  if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing Gala System...</div>;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col overflow-hidden">
@@ -260,10 +264,10 @@ export default function DisplayPage() {
         <div className="flex items-center gap-6">
           <div className="w-16 h-16 relative animate-float">
             <div className="absolute inset-0 bg-primary rounded-full blur-xl opacity-40" />
-            <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary bg-black">M</div>
+            <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary bg-black text-2xl">M</div>
           </div>
           <div>
-            <h1 className="text-4xl font-black tracking-tighter text-white uppercase italic">Year-End Review & Awards Ceremony</h1>
+            <h1 className="text-4xl font-black tracking-tighter text-white uppercase italic">Year-End Review & Awards</h1>
             <p className="text-secondary font-bold tracking-[0.4em] uppercase text-xs">MytelPay - PAY IT YOUR WAY</p>
           </div>
         </div>
@@ -275,7 +279,7 @@ export default function DisplayPage() {
               className="text-white/60 hover:text-white hover:bg-white/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
             >
               <Home className="w-4 h-4 mr-2" />
-              Back to Portal
+              Switch Role
             </Button>
           </Link>
 
@@ -298,23 +302,23 @@ export default function DisplayPage() {
                   Confirm Reset
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-muted-foreground">
-                  This will clear all winners and reset the session.
+                  This will clear all winner history and reset the employees status. Are you sure?
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel className="bg-transparent border-white/10 hover:bg-white/5 font-bold">Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleReset} className="bg-primary hover:bg-primary/90 font-bold">
-                  Reset Everything
+                  Proceed Reset
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
 
           <div className="text-right ml-4">
-            <div className="text-sm text-muted-foreground uppercase tracking-widest">VIP Connection</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">Active Controller</div>
             <div className="flex items-center gap-2 justify-end">
                <div className={`w-3 h-3 rounded-full ${gameState.activeVip ? 'bg-green-500 shadow-[0_0_10px_green]' : 'bg-gray-700'}`} />
-               <span className="font-bold text-white">{gameState.activeVip || 'Waiting...'}</span>
+               <span className="font-bold text-white">{gameState.activeVip || 'Awaiting VIP...'}</span>
             </div>
           </div>
         </div>
@@ -338,11 +342,11 @@ export default function DisplayPage() {
                <div className="flex flex-col items-center gap-4">
                  <div className="text-5xl font-black italic uppercase tracking-tighter text-secondary animate-bounce text-gold">Spinning...</div>
                  <div className="px-8 py-3 bg-primary/20 border-2 border-primary text-white rounded-full font-bold uppercase text-sm tracking-widest glow-pink">
-                   Triggered by: {gameState.triggerBy || 'System'}
+                   Triggered by: {gameState.triggerBy || 'Admin'}
                  </div>
                </div>
              ) : (
-               <div className="text-2xl font-bold text-white/30 uppercase tracking-[0.6em] italic">Get ready to celebrate success</div>
+               <div className="text-2xl font-bold text-white/30 uppercase tracking-[0.6em] italic">Press Spin on the Remote</div>
              )}
           </div>
         </section>
@@ -383,7 +387,7 @@ export default function DisplayPage() {
                <h2 className="text-5xl font-black italic uppercase tracking-tighter text-white mb-2">
                  CONGRATULATIONS!
                </h2>
-               <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm">Winner Selected</div>
+               <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm">Official Winner Selected</div>
             </div>
 
             {winningEmployee && (
@@ -414,7 +418,7 @@ export default function DisplayPage() {
                 onClick={closeWinnerDialog}
                 className="w-full h-20 text-2xl font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest rounded-2xl"
               >
-                Continue Playing
+                Close & Continue
               </Button>
             </div>
           </div>

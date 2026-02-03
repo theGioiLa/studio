@@ -122,8 +122,8 @@ function RemoteContent() {
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-primary/20">
             <Lock className="w-10 h-10 text-primary" />
           </div>
-          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">VIP Access</h1>
-          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Enter your authorized ID to control the spin</p>
+          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">VIP Portal</h1>
+          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Enter your VIP ID to control the spin</p>
           
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="relative">
@@ -142,13 +142,13 @@ function RemoteContent() {
               </div>
             )}
             <Button type="submit" className="w-full h-14 text-lg font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest">
-              Unlock Controller
+              Access Controller
             </Button>
           </form>
           
           <Link href="/">
             <Button variant="ghost" className="mt-8 text-white/30 hover:text-white uppercase text-[10px] tracking-widest">
-              Back to Portal
+              Back to Home
             </Button>
           </Link>
         </motion.div>
@@ -171,7 +171,7 @@ function RemoteContent() {
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
             <span className="text-primary font-black uppercase tracking-widest text-[10px]">
-              {loggedInVip.role === 'admin' ? 'Admin Controller' : `VIP Controller • ${SPIN_LIMIT - spinsUsed} Spins Left`}
+              {loggedInVip.role === 'admin' ? 'Unlimited Admin Access' : `VIP Guest • ${SPIN_LIMIT - spinsUsed} Spins Left`}
             </span>
           </div>
           <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {loggedInVip.name}</h1>
@@ -195,7 +195,7 @@ function RemoteContent() {
                 </div>
               </div>
               <div className="text-primary text-4xl font-black italic uppercase tracking-tighter animate-bounce">Spinning...</div>
-              <p className="text-muted-foreground mt-4 text-xs font-bold tracking-[0.3em] uppercase opacity-60">Watch the Big Screen</p>
+              <p className="text-muted-foreground mt-4 text-xs font-bold tracking-[0.3em] uppercase opacity-60">Watch the Stage Screen</p>
             </motion.div>
           ) : winnerInfo ? (
             <motion.div
@@ -225,7 +225,7 @@ function RemoteContent() {
               >
                 <RefreshCw className="w-6 h-6" />
                 <span className="italic uppercase tracking-widest text-sm">
-                  {isLimitReached ? 'LIMIT REACHED' : 'TRY NEXT SPIN'}
+                  {isLimitReached ? 'NO SPINS LEFT' : 'START NEXT SPIN'}
                 </span>
               </button>
             </motion.div>
@@ -243,13 +243,13 @@ function RemoteContent() {
                 className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_60px_rgba(237,0,140,0.6)] active:scale-90 transition-all relative group disabled:opacity-50 disabled:grayscale"
               >
                 {!isLimitReached && <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />}
-                <span className="tracking-tighter italic">{isLimitReached ? 'MAX' : 'SPIN'}</span>
+                <span className="tracking-tighter italic">{isLimitReached ? 'DONE' : 'SPIN'}</span>
                 <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4">
-                  {isLimitReached ? 'SPINS USED' : 'TAP TO START'}
+                  {isLimitReached ? 'LIMIT REACHED' : 'TAP TO START'}
                 </span>
               </button>
               <div className="mt-8 text-white/40 text-[10px] font-black uppercase tracking-[0.5em]">
-                {isLimitReached ? 'Thank you for participating' : 'Ready for the Gala'}
+                {isLimitReached ? 'Thank you for participating' : 'Ready for the Ceremony'}
               </div>
             </motion.div>
           )}
@@ -259,7 +259,7 @@ function RemoteContent() {
       <div className="w-full max-w-md mt-8">
         <div className="flex items-center gap-3 mb-4 opacity-50">
           <Trophy className="w-4 h-4 text-primary" />
-          <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-white">Recent Winners</h3>
+          <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-white">Recent Award Winners</h3>
           <div className="h-px flex-1 bg-white/10" />
         </div>
         
@@ -284,7 +284,7 @@ function RemoteContent() {
             ))
           ) : (
             <div className="text-center py-4 text-[10px] text-white/20 font-bold uppercase tracking-widest italic">
-              Waiting for the first winner...
+              No winners announced yet
             </div>
           )}
         </div>
@@ -292,7 +292,7 @@ function RemoteContent() {
 
       <div className="w-full text-center py-8">
         <p className="text-[9px] text-muted-foreground uppercase tracking-[0.4em] font-bold opacity-30">
-          MytelPay Year End Gala 2025 • Pay It Your Way
+          MytelPay Gala Night 2025 • Celebrating Success
         </p>
       </div>
     </div>
@@ -303,7 +303,7 @@ export default function RemotePage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-background flex flex-col items-center justify-center">
       <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-6" />
-      <div className="text-primary font-black tracking-[0.3em] text-[9px] uppercase animate-pulse">PREPARING CONTROLLER...</div>
+      <div className="text-primary font-black tracking-[0.3em] text-[9px] uppercase animate-pulse">CONNECTING CONTROLLER...</div>
     </div>}>
       <RemoteContent />
     </Suspense>

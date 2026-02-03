@@ -48,7 +48,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
       if (isSpinning) {
         // High speed continuous spin
-        currentX -= 70; 
+        currentX -= 80; 
         if (currentX < -(totalSetWidth * 5)) {
           currentX += totalSetWidth;
         }
@@ -59,16 +59,18 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         if (winnerIndex !== -1) {
           let targetX = computedTargetX;
           if (targetX === null) {
+            // Find a target point in the future (further down the carousel)
             const currentPosIndex = Math.abs(currentX) / itemWidth;
             const targetSet = Math.ceil(currentPosIndex / employees.length) + 1;
             targetX = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
             setComputedTargetX(targetX);
           }
 
-          // Very rapid snap stop (increased factor for "immediate" feel)
+          // Immediate snap stopping logic
           const diff = targetX - currentX;
-          if (Math.abs(diff) > 0.5) {
-            currentX += diff * 0.25; 
+          if (Math.abs(diff) > 2) {
+            // Use a very high lerp factor for "immediate" feel
+            currentX += diff * 0.45; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
           } else {
@@ -155,7 +157,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
               
               {!isSpinning && emp.id === winnerId && (
                 <div className="absolute top-8 right-8 bg-secondary text-black font-black px-8 py-3 rounded-full text-sm uppercase italic animate-float glow-gold border-2 border-white/20">
-                  Winner
+                  WINNER
                 </div>
               )}
             </div>
