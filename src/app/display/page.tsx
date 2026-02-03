@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -99,7 +98,6 @@ export default function DisplayPage() {
 
   const totalWinnersCount = winners?.length || 0;
   
-  // Dynamic Award Limit based on Prize Inventory
   const totalAwardCapacity = useMemo(() => {
     if (!prizes) return 0;
     return prizes.reduce((acc, p) => acc + p.quantity, 0);
@@ -107,17 +105,15 @@ export default function DisplayPage() {
 
   const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
 
-  // Determine current prize tier based on winner count (Drawing from low rank to high rank)
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
     let count = 0;
-    // We sort descending by rank (3, 2, 1) so we draw 3rd prizes first
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
       if (totalWinnersCount < count) return p;
     }
-    return sorted[sorted.length - 1]; // Fallback to highest rank
+    return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
 
   useEffect(() => {
@@ -150,7 +146,6 @@ export default function DisplayPage() {
     async function checkAndSeed() {
       if (!user || isLoadingEmployees) return;
       
-      // Seed Employees
       rawEmployees.forEach((emp) => {
         const docId = emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '');
         const existing = employees?.find(e => e.id === docId);
@@ -170,7 +165,6 @@ export default function DisplayPage() {
         }
       });
 
-      // Seed Default Prizes if empty
       if (prizes && prizes.length === 0) {
         const defaultPrizes = [
           { id: 'prize-1st', name: 'Giải Nhất', valueMMK: 500000, quantity: 1, rank: 1, icon: '🏆', eligibleEmployeeIds: [] },
@@ -189,18 +183,14 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, db, gameStateRef, gameState, prizes]);
 
-  // Handle pool setup for current spin
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
       const available = employees.filter(e => e.status === 'available');
-      
-      // Restore Logic: Respect whitelist if it exists and is not empty
       const whitelist = currentPrizeTier?.eligibleEmployeeIds || [];
       const pool = whitelist.length > 0 
         ? available.filter(e => whitelist.includes(e.id))
         : available;
 
-      // Fallback: If whitelist results in 0 (e.g. everyone in whitelist already won), use all available as safety
       const finalPool = pool.length > 0 ? pool : available;
 
       if (finalPool.length > 0) setSpinParticipants(finalPool);
@@ -209,7 +199,6 @@ export default function DisplayPage() {
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, currentPrizeTier]);
 
-  // Carousel display pool
   const carouselEmployees = useMemo(() => {
     if (spinParticipants.length > 0) return spinParticipants;
     return employees?.filter(e => e.status === 'available') || [];
@@ -378,6 +367,10 @@ export default function DisplayPage() {
 
       <Dialog open={showWinnerDialog} onOpenChange={setShowWinnerDialog}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem]">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Winner Celebration</DialogTitle>
+            <DialogDescription>A winner has been selected from the lucky draw pool.</DialogDescription>
+          </DialogHeader>
           <div className="relative p-10 flex flex-col items-center text-center">
             <div className="absolute top-6 right-6 z-50"><Button variant="ghost" size="icon" onClick={closeWinnerDialog} className="text-white/40 hover:text-white rounded-full"><X className="w-6 h-6" /></Button></div>
             <div className="mb-4 flex flex-col items-center">
