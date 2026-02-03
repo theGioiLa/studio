@@ -28,7 +28,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const itemWidth = 320; 
   
   // Create a long repeated list for continuous spinning effect
-  const repeatedEmployees = [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees];
+  const repeatedEmployees = employees.length > 0 
+    ? [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees]
+    : [];
   
   useEffect(() => {
     if (isSpinning) {
@@ -59,17 +61,16 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         if (winnerIndex !== -1) {
           let targetX = computedTargetX;
           if (targetX === null) {
-            // Find a target point in the future (further down the carousel)
+            // Find a target point in the future
             const currentPosIndex = Math.abs(currentX) / itemWidth;
             const targetSet = Math.ceil(currentPosIndex / employees.length) + 1;
             targetX = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
             setComputedTargetX(targetX);
           }
 
-          // Immediate snap stopping logic
+          // Snappy decelerating stop
           const diff = targetX - currentX;
-          if (Math.abs(diff) > 2) {
-            // Use a very high lerp factor for "immediate" feel
+          if (Math.abs(diff) > 1) {
             currentX += diff * 0.45; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
@@ -77,9 +78,14 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
             setScrollX(targetX);
             if (onFinish && finishedForId !== winnerId) {
               setFinishedForId(winnerId);
-              onFinish();
+              // Small delay to ensure display sync
+              setTimeout(onFinish, 100);
             }
           }
+        } else if (onFinish && finishedForId !== 'no-winner') {
+           // Fallback if ID is missing from local list
+           setFinishedForId('no-winner');
+           onFinish();
         }
       }
     };

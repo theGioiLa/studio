@@ -14,7 +14,7 @@ import {
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { collection, doc, query, orderBy } from 'firebase/firestore';
+import { collection, doc, query, orderBy, getDocs, writeBatch } from 'firebase/firestore';
 import { SlotMachine } from '@/components/display/slot-machine';
 import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
@@ -75,7 +75,6 @@ export default function DisplayPage() {
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
 
-  // Sync employees to ref for stable callbacks
   useEffect(() => {
     if (employees) {
       employeesRefInternal.current = employees;
@@ -87,7 +86,6 @@ export default function DisplayPage() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
-  // Reset stale spinning state on initial load
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -101,7 +99,6 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
-  // Handle seeding of initial data
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
@@ -147,29 +144,35 @@ export default function DisplayPage() {
   // Lock participants when spin starts
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
-      const participants = employees.filter(e => e.status === 'available');
-      setSpinParticipants(participants);
+      const available = employees.filter(e => e.status === 'available');
+      if (available.length > 0) {
+        setSpinParticipants(available);
+      }
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, spinParticipants.length]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, employees]);
 
   const carouselEmployees = useMemo(() => {
     if (spinParticipants.length > 0) return spinParticipants;
     return employees?.filter(e => e.status === 'available') || [];
   }, [spinParticipants, employees]);
 
-  const handleReset = useCallback(() => {
+  const handleReset = useCallback(async () => {
     if (!user) return;
     setIsResetting(true);
-    winners?.forEach(winner => {
-      deleteDocumentNonBlocking(doc(db, 'winners', winner.id));
-    });
+    
+    // Clear winners
+    const winnersSnap = await getDocs(collection(db, 'winners'));
+    winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
+    
+    // Reset employees
     employees?.forEach(employee => {
       if (employee.status !== 'available') {
         updateDocumentNonBlocking(doc(db, 'employees', employee.id), { status: 'available' });
       }
     });
+
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: false,
       showResult: false,
@@ -178,22 +181,25 @@ export default function DisplayPage() {
       activeVip: '',
       lastUpdate: Date.now()
     });
+
     setSpinParticipants([]);
     setShowWinnerDialog(false);
     isProcessingRef.current = false;
     setTimeout(() => setIsResetting(false), 1000);
     toast({ title: "Session Reset", description: "All awards history has been cleared." });
-  }, [winners, employees, db, gameStateRef, toast, user]);
+  }, [employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    const currentEmployees = employeesRefInternal.current;
-    if (currentEmployees.length === 0 || !user || isProcessingRef.current) return;
+    // Use participants that were locked at start of spin
+    const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
+    
+    if (participants.length === 0 || !user || isProcessingRef.current) return;
     
     isProcessingRef.current = true;
     try {
-      const result = await selectWinner({ employees: currentEmployees });
+      const result = await selectWinner({ employees: participants });
       if (result.winnerId) {
-        const winnerData = currentEmployees.find(e => e.id === result.winnerId);
+        const winnerData = participants.find(e => e.id === result.winnerId);
         if (!winnerData) {
             isProcessingRef.current = false;
             return;
@@ -208,7 +214,7 @@ export default function DisplayPage() {
           imageUrl: winnerData.imageUrl,
           title: winnerData.title,
           timestamp: Date.now(),
-          prizeRank: 'Excellence Award 2025'
+          prizeRank: 1 // Excellence Award
         }, { merge: true });
 
         // Update employee status
@@ -229,17 +235,16 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, user]);
+  }, [db, gameStateRef, user, spinParticipants]);
 
-  // Automated trigger to stop spin after 5 seconds
   useEffect(() => {
-    if (gameState?.isSpinning && !isProcessingRef.current) {
+    if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
       const timer = setTimeout(() => {
         handleProcessWinner();
       }, 5000);
       return () => clearTimeout(timer);
     }
-  }, [gameState?.isSpinning, handleProcessWinner]);
+  }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner]);
 
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId) {
@@ -254,13 +259,13 @@ export default function DisplayPage() {
 
   const closeWinnerDialog = () => {
     setShowWinnerDialog(false);
-    setSpinParticipants([]); 
     updateDocumentNonBlocking(gameStateRef, {
       currentWinnerId: '',
       showResult: false,
       triggerBy: '',
       lastUpdate: Date.now()
     });
+    setSpinParticipants([]);
   };
 
   if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing Gala System...</div>;

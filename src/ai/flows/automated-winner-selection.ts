@@ -5,13 +5,6 @@
  *
  * This file contains the logic to select a random, available employee as the winner upon spin completion,
  * ensuring that no employee wins twice.
- *
- * @module automatedWinnerSelection
- * @exports {
- *   selectWinner,
- *   SelectWinnerInput,
- *   SelectWinnerOutput
- * }
  */
 
 import {ai} from '@/ai/genkit';
@@ -63,7 +56,6 @@ If no employees are available, explain this in the "reason" field.
 Otherwise, return the selected employee's ID in the "winnerId" field.`,
 });
 
-// Define the Genkit flow
 const selectWinnerFlow = ai.defineFlow(
   {
     name: 'selectWinnerFlow',
@@ -71,7 +63,6 @@ const selectWinnerFlow = ai.defineFlow(
     outputSchema: SelectWinnerOutputSchema,
   },
   async input => {
-    // Filter out already won employees.
     const availableEmployees = input.employees.filter(employee => employee.status === 'available');
 
     if (availableEmployees.length === 0) {
@@ -80,26 +71,26 @@ const selectWinnerFlow = ai.defineFlow(
       };
     }
 
-    // Call the prompt to let AI choose fairly
-    const { output } = await selectWinnerPrompt(input);
-    
-    // Fallback logic in case AI fails to return a valid ID
-    if (!output?.winnerId || !availableEmployees.some(e => e.id === output.winnerId)) {
-        const randomIndex = Math.floor(Math.random() * availableEmployees.length);
-        return {
-            winnerId: availableEmployees[randomIndex].id
-        };
+    try {
+      // Call the prompt to let AI choose fairly
+      const { output } = await selectWinnerPrompt(input);
+      
+      // Strict validation: Ensure the returned ID is actually in the available list
+      if (output?.winnerId && availableEmployees.some(e => e.id === output.winnerId)) {
+          return { winnerId: output.winnerId };
+      }
+    } catch (e) {
+      // Fallback to pure random if AI fails
     }
 
-    return output;
+    // Reliable fallback
+    const randomIndex = Math.floor(Math.random() * availableEmployees.length);
+    return {
+        winnerId: availableEmployees[randomIndex].id
+    };
   }
 );
 
-/**
- * Selects a winner from the list of employees.
- * @param input The input object containing the list of employees.
- * @returns The output object containing the winner's ID or a reason if no winner could be selected.
- */
 export async function selectWinner(input: SelectWinnerInput): Promise<SelectWinnerOutput> {
   return selectWinnerFlow(input);
 }
