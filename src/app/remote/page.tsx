@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toggleSpin, registerVipConnection } from '@/app/actions';
 import { Button } from '@/components/ui/button';
@@ -9,11 +9,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { db } from '@/lib/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 
-export default function RemotePage() {
+function RemoteContent() {
   const searchParams = useSearchParams();
   const vipName = searchParams.get('vipName') || 'Guest';
   const [isSpinning, setIsSpinning] = useState(false);
-  const [lastWinner, setLastWinner] = useState<string | null>(null);
 
   useEffect(() => {
     // Announce connection
@@ -97,5 +96,13 @@ export default function RemotePage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function RemotePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center text-primary font-bold">LOADING REMOTE...</div>}>
+      <RemoteContent />
+    </Suspense>
   );
 }
