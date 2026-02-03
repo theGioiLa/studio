@@ -12,14 +12,14 @@ import {
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { Trophy, RefreshCw } from 'lucide-react';
+import { Trophy, RefreshCw, Users } from 'lucide-react';
 
 function RemoteContent() {
   const searchParams = useSearchParams();
-  const vipName = searchParams.get('vipName') || 'Guest';
+  const vipName = searchParams.get('vipName') || 'VIP Guest';
   const db = useFirestore();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
@@ -33,9 +33,11 @@ function RemoteContent() {
 
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
+  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc'), limit(5)), [db]);
   
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees } = useCollection(employeesRef);
+  const { data: recentWinners } = useCollection(winnersQuery);
 
   // Find winner info from employees list
   const winnerInfo = useMemo(() => {
@@ -70,20 +72,22 @@ function RemoteContent() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-between p-6 overflow-hidden">
-      <div className="text-center w-full pt-8">
+    <div className="min-h-screen bg-background flex flex-col items-center p-6 overflow-x-hidden">
+      {/* Header section - Always centered */}
+      <div className="text-center w-full py-8">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
         >
           <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
-            <span className="text-primary font-black uppercase tracking-widest text-[10px]">VIP Controller</span>
+            <span className="text-primary font-black uppercase tracking-widest text-[10px]">Official Controller</span>
           </div>
-          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter">Welcome, {vipName}!</h1>
+          <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {vipName}</h1>
         </motion.div>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm">
+      {/* Main Interaction Area - Centered vertically in available space */}
+      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md py-4">
         <AnimatePresence mode="wait">
           {gameState?.isSpinning ? (
             // SPINNING STATE
@@ -101,21 +105,21 @@ function RemoteContent() {
                 </div>
               </div>
               <div className="text-primary text-4xl font-black italic uppercase tracking-tighter animate-bounce">Spinning...</div>
-              <p className="text-muted-foreground mt-4 text-xs font-bold tracking-[0.3em] uppercase opacity-60">Wait for the result</p>
+              <p className="text-muted-foreground mt-4 text-xs font-bold tracking-[0.3em] uppercase opacity-60">Watch the Big Screen</p>
             </motion.div>
           ) : winnerInfo ? (
             // WINNER REVEALED STATE
             <motion.div
               key="winner-revealed"
-              initial={{ opacity: 0, y: 50 }}
+              initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
-              className="w-full bg-card/40 border border-primary/30 rounded-[2.5rem] p-8 backdrop-blur-3xl flex flex-col items-center text-center shadow-[0_0_80px_rgba(237,0,140,0.2)]"
+              className="w-full bg-card/40 border border-primary/30 rounded-[2rem] p-8 backdrop-blur-3xl flex flex-col items-center text-center shadow-[0_0_80px_rgba(237,0,140,0.2)] relative"
             >
-              <div className="w-24 h-24 bg-secondary rounded-full flex items-center justify-center -mt-20 mb-6 shadow-2xl border-4 border-background">
-                <Trophy className="w-12 h-12 text-background" />
+              <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-20 h-20 bg-secondary rounded-full flex items-center justify-center shadow-2xl border-4 border-background">
+                <Trophy className="w-10 h-10 text-background" />
               </div>
               
-              <div className="relative w-40 h-40 rounded-3xl overflow-hidden border-4 border-primary/50 mb-6 shadow-xl">
+              <div className="relative w-40 h-40 rounded-3xl overflow-hidden border-4 border-primary/50 mb-6 shadow-xl mt-6">
                 <Image 
                   src={winnerInfo.imageUrl} 
                   alt={winnerInfo.name} 
@@ -125,7 +129,7 @@ function RemoteContent() {
               </div>
 
               <div className="mb-8">
-                <h2 className="text-primary font-black text-[10px] uppercase tracking-[0.4em] mb-2">WINNER</h2>
+                <h2 className="text-primary font-black text-[10px] uppercase tracking-[0.4em] mb-2">WINNER SELECTED</h2>
                 <h1 className="text-3xl font-black text-white italic uppercase tracking-tight leading-none mb-2">{winnerInfo.name}</h1>
                 <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest">{winnerInfo.title}</p>
               </div>
@@ -135,7 +139,7 @@ function RemoteContent() {
                 className="w-full bg-primary hover:bg-primary/90 text-white font-black py-5 rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-95 shadow-lg glow-pink"
               >
                 <RefreshCw className="w-6 h-6" />
-                <span className="italic uppercase tracking-widest">SPIN AGAIN</span>
+                <span className="italic uppercase tracking-widest text-sm">TRY NEXT SPIN</span>
               </button>
             </motion.div>
           ) : (
@@ -145,24 +149,63 @@ function RemoteContent() {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 1.2, opacity: 0 }}
+              className="flex flex-col items-center"
             >
               <button
                 onClick={handleSpin}
                 disabled={!user}
-                className="w-64 h-64 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_70px_rgba(237,0,140,0.6)] active:scale-90 transition-all relative group disabled:opacity-50"
+                className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_60px_rgba(237,0,140,0.6)] active:scale-90 transition-all relative group disabled:opacity-50"
               >
                 <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />
                 <span className="tracking-tighter italic">SPIN</span>
                 <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4">TAP TO START</span>
               </button>
+              <div className="mt-8 text-white/40 text-[10px] font-black uppercase tracking-[0.5em] animate-pulse">
+                Ready for the Gala
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      <div className="w-full text-center pb-8">
-        <p className="text-[10px] text-muted-foreground uppercase tracking-[0.4em] font-bold opacity-30">
-          MytelPay Year End Gala 2025
+      {/* Recent Winners Section - Addresses "lost the list" feedback */}
+      <div className="w-full max-w-md mt-8">
+        <div className="flex items-center gap-3 mb-4 opacity-50">
+          <Users className="w-4 h-4 text-primary" />
+          <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-white">Recent Winners</h3>
+          <div className="h-px flex-1 bg-white/10" />
+        </div>
+        
+        <div className="space-y-3">
+          {recentWinners && recentWinners.length > 0 ? (
+            recentWinners.map((winner) => (
+              <motion.div 
+                key={winner.id}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="flex items-center gap-4 p-3 bg-white/5 rounded-2xl border border-white/5"
+              >
+                <div className="relative w-10 h-10 rounded-full overflow-hidden border border-primary/20">
+                  <Image src={winner.imageUrl} alt={winner.name} fill className="object-cover" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-white truncate">{winner.name}</div>
+                  <div className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest truncate">{winner.title}</div>
+                </div>
+                <Trophy className="w-4 h-4 text-secondary shrink-0" />
+              </motion.div>
+            ))
+          ) : (
+            <div className="text-center py-4 text-[10px] text-white/20 font-bold uppercase tracking-widest italic">
+              Waiting for the first winner...
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="w-full text-center py-8">
+        <p className="text-[9px] text-muted-foreground uppercase tracking-[0.4em] font-bold opacity-30">
+          MytelPay Year End Gala 2025 • Pay It Your Way
         </p>
       </div>
     </div>
@@ -172,8 +215,8 @@ function RemoteContent() {
 export default function RemotePage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-background flex flex-col items-center justify-center">
-      <div className="w-16 h-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-6" />
-      <div className="text-primary font-black tracking-[0.3em] text-[10px] uppercase animate-pulse">LOADING...</div>
+      <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-6" />
+      <div className="text-primary font-black tracking-[0.3em] text-[9px] uppercase animate-pulse">PREPARING CONTROLLER...</div>
     </div>}>
       <RemoteContent />
     </Suspense>
