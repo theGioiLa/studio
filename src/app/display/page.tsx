@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -63,6 +64,7 @@ export default function DisplayPage() {
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
   
   const isProcessingRef = useRef(false);
+  const lastProcessedSpinRef = useRef<number | null>(null);
   const hasResetStaleState = useRef(false);
   const employeesRefInternal = useRef<Employee[]>([]);
   const winnersCountRef = useRef(0);
@@ -210,12 +212,16 @@ export default function DisplayPage() {
     setSpinParticipants([]);
     setShowWinnerDialog(false);
     isProcessingRef.current = false;
+    lastProcessedSpinRef.current = null;
     setTimeout(() => setIsResetting(false), 1000);
     toast({ title: "Session Reset", description: "All awards history has been cleared." });
   }, [employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (isProcessingRef.current) return;
+    // Check mutex and uniquely identify this spin to avoid double processing
+    if (isProcessingRef.current || (gameState?.lastUpdate && lastProcessedSpinRef.current === gameState.lastUpdate)) {
+      return;
+    }
     
     const participants = spinParticipants.length > 0 ? spinParticipants : (employeesRefInternal.current.filter(e => e.status === 'available'));
     
@@ -225,6 +231,8 @@ export default function DisplayPage() {
     }
     
     isProcessingRef.current = true;
+    lastProcessedSpinRef.current = gameState?.lastUpdate || null;
+
     try {
       const result = await selectWinner({ employees: participants });
       if (result.winnerId) {
@@ -264,13 +272,16 @@ export default function DisplayPage() {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       isProcessingRef.current = false;
     }
-  }, [db, gameStateRef, user, spinParticipants]);
+  }, [db, gameStateRef, user, spinParticipants, gameState?.lastUpdate]);
 
   // Stable selection timer
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !isProcessingRef.current) {
       const timer = setTimeout(() => {
-        handleProcessWinner();
+        // Final guard before execution
+        if (!isProcessingRef.current) {
+           handleProcessWinner();
+        }
       }, 5000);
       return () => clearTimeout(timer);
     }
