@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
@@ -49,8 +48,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
       if (isSpinning) {
         // High speed continuous spin
-        currentX -= 75; 
-        // Loop back if we've gone too far to keep the list "infinite"
+        currentX -= 70; 
         if (currentX < -(totalSetWidth * 5)) {
           currentX += totalSetWidth;
         }
@@ -59,21 +57,18 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       } else if (winnerId) {
         const winnerIndex = employees.findIndex(e => e.id === winnerId);
         if (winnerIndex !== -1) {
-          // Calculate targetX only once when we stop spinning
           let targetX = computedTargetX;
           if (targetX === null) {
             const currentPosIndex = Math.abs(currentX) / itemWidth;
-            // Ensure target is at least 1.5 sets ahead to allow for a smooth but fast deceleration
             const targetSet = Math.ceil(currentPosIndex / employees.length) + 1;
             targetX = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
             setComputedTargetX(targetX);
           }
 
-          // Rapid deceleration
+          // Very rapid snap stop (increased factor for "immediate" feel)
           const diff = targetX - currentX;
-          if (Math.abs(diff) > 1) {
-            // Increased from 0.05 to 0.12 for a much snappier stop
-            currentX += diff * 0.12; 
+          if (Math.abs(diff) > 0.5) {
+            currentX += diff * 0.25; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
           } else {

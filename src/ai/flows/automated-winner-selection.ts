@@ -4,7 +4,7 @@
  * @fileOverview Implements the automated winner selection flow for the MytelPay Lucky Draw application.
  *
  * This file contains the logic to select a random, available employee as the winner upon spin completion,
- * ensuring that no employee wins twice by verifying uniqueness with an AI tool.
+ * ensuring that no employee wins twice.
  *
  * @module automatedWinnerSelection
  * @exports {
@@ -41,46 +41,26 @@ const SelectWinnerOutputSchema = z.object({
 
 export type SelectWinnerOutput = z.infer<typeof SelectWinnerOutputSchema>;
 
-// Define the tool to verify employee uniqueness
-const verifyEmployeeUniqueness = ai.defineTool(
-  {
-    name: 'verifyEmployeeUniqueness',
-    description: 'Verifies that the selected employee has not already won.',
-    inputSchema: z.object({
-      employeeId: z.string().describe('The ID of the employee to verify.'),
-      winners: z.array(z.string()).describe('List of already winning employee IDs'),
-    }),
-    outputSchema: z.boolean().describe('Returns true if the employee is unique (has not won before), false otherwise.'),
-  },
-  async (input) => {
-    return !input.winners.includes(input.employeeId);
-  }
-);
-
 const selectWinnerPrompt = ai.definePrompt({
   name: 'selectWinnerPrompt',
   input: {schema: SelectWinnerInputSchema},
   output: {schema: SelectWinnerOutputSchema},
-  tools: [verifyEmployeeUniqueness],
-  prompt: `Select a random employee from the list who is available and has not won before.
+  prompt: `You are the judge of the MytelPay Lucky Draw 2025. 
+Your task is to select exactly one winner from the provided list of employees who have the status "available".
 
-Here are the available employees:
+Criteria:
+1. The employee must have status "available".
+2. You must pick randomly but fairly.
 
+Available Employees:
 {{#each employees}}
   {{#if (eq status "available")}}
     - ID: {{id}}, Name: {{name}}, Title: {{title}}, Department: {{department}}
   {{/if}}
 {{/each}}
 
-Consider these winners:
-{{#each winners}}
-  - {{this}}
-{{/each}}
-
-Use the 'verifyEmployeeUniqueness' tool to make sure that the randomly selected employee has not won before.
-
-If no employee is available, return an appropriate reason in the reason field. Return only valid JSON.
-`,
+If no employees are available, explain this in the "reason" field. 
+Otherwise, return the selected employee's ID in the "winnerId" field.`,
 });
 
 // Define the Genkit flow
@@ -100,29 +80,18 @@ const selectWinnerFlow = ai.defineFlow(
       };
     }
 
-    // Get the list of previously winning employee ids
-    const winners: string[] = input.employees.filter(e => e.status === 'won').map(e => e.id);
-
-    // Select a random available employee
-    const randomIndex = Math.floor(Math.random() * availableEmployees.length);
-    const potentialWinner = availableEmployees[randomIndex];
-
-    // Verify that the selected employee has not won before
-    const isUnique = await verifyEmployeeUniqueness({
-      employeeId: potentialWinner.id,
-      winners: winners,
-    });
-
-    if (isUnique) {
-      return {
-        winnerId: potentialWinner.id,
-      };
-    } else {
-      // If the employee has already won, return a reason
-      return {
-        reason: 'The randomly selected employee has already won.',
-      };
+    // Call the prompt to let AI choose fairly
+    const { output } = await selectWinnerPrompt(input);
+    
+    // Fallback logic in case AI fails to return a valid ID
+    if (!output?.winnerId || !availableEmployees.some(e => e.id === output.winnerId)) {
+        const randomIndex = Math.floor(Math.random() * availableEmployees.length);
+        return {
+            winnerId: availableEmployees[randomIndex].id
+        };
     }
+
+    return output;
   }
 );
 

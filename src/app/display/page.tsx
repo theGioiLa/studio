@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useEffect, useCallback, useState, useMemo } from 'react';
+import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { 
   useFirestore, 
@@ -38,8 +37,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
 
 interface Employee {
@@ -59,6 +56,7 @@ export default function DisplayPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
+  const isProcessingRef = useRef(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -127,6 +125,7 @@ export default function DisplayPage() {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
       const participants = employees.filter(e => e.status === 'available');
       setSpinParticipants(participants);
+      isProcessingRef.current = false;
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
       setSpinParticipants([]);
     }
@@ -162,13 +161,17 @@ export default function DisplayPage() {
   }, [winners, employees, db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (!employees || !user || !gameState?.isSpinning) return;
+    if (!employees || !user || isProcessingRef.current) return;
     
+    isProcessingRef.current = true;
     try {
       const result = await selectWinner({ employees });
       if (result.winnerId) {
         const winnerData = employees.find(e => e.id === result.winnerId);
-        if (!winnerData) return;
+        if (!winnerData) {
+            isProcessingRef.current = false;
+            return;
+        }
         
         // Add to history
         const winnerHistoryRef = doc(collection(db, 'winners'));
@@ -182,11 +185,11 @@ export default function DisplayPage() {
           prizeRank: 'Excellence Award 2025'
         }, { merge: true });
 
-        // Update employee status to prevent winning again
+        // Update employee status
         const winnerRef = doc(db, 'employees', result.winnerId);
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
 
-        // Signal carousel to decelerate to this winner
+        // Stop spin and set winner
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
           currentWinnerId: result.winnerId,
@@ -198,11 +201,11 @@ export default function DisplayPage() {
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
     }
-  }, [employees, db, gameStateRef, user, gameState?.isSpinning]);
+  }, [employees, db, gameStateRef, user]);
 
   // Automated trigger to stop spin after 5 seconds
   useEffect(() => {
-    if (gameState?.isSpinning) {
+    if (gameState?.isSpinning && !isProcessingRef.current) {
       const timer = setTimeout(() => {
         handleProcessWinner();
       }, 5000);
@@ -213,7 +216,6 @@ export default function DisplayPage() {
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId) {
       setShowWinnerDialog(true);
-      // Synchronize with remote only AFTER carousel stops
       updateDocumentNonBlocking(gameStateRef, {
         showResult: true,
         lastUpdate: Date.now()
@@ -223,7 +225,7 @@ export default function DisplayPage() {
 
   const closeWinnerDialog = () => {
     setShowWinnerDialog(false);
-    setSpinParticipants([]); // Clear locked list for next round
+    setSpinParticipants([]); 
     updateDocumentNonBlocking(gameStateRef, {
       currentWinnerId: '',
       showResult: false,
@@ -231,7 +233,7 @@ export default function DisplayPage() {
     });
   };
 
-  if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse">Initializing Gala...</div>;
+  if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing...</div>;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col overflow-hidden">
@@ -283,8 +285,8 @@ export default function DisplayPage() {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel className="bg-transparent border-white/10 hover:bg-white/5">Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleReset} className="bg-primary hover:bg-primary/90">
+                <AlertDialogCancel className="bg-transparent border-white/10 hover:bg-white/5 font-bold">Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleReset} className="bg-primary hover:bg-primary/90 font-bold">
                   Reset Everything
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -361,9 +363,9 @@ export default function DisplayPage() {
 
             <div className="mb-6 flex flex-col items-center">
                <Trophy className="w-20 h-20 text-secondary mb-4 drop-shadow-[0_0_20px_rgba(255,215,0,0.6)] animate-bounce" />
-               <DialogTitle className="text-5xl font-black italic uppercase tracking-tighter text-white mb-2">
+               <h2 className="text-5xl font-black italic uppercase tracking-tighter text-white mb-2">
                  CONGRATULATIONS!
-               </DialogTitle>
+               </h2>
                <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm">Winner Selected</div>
             </div>
 
