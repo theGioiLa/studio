@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { 
@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, UserPlus, Trash2, Edit2, Users, Crown } from 'lucide-react';
+import { ArrowLeft, UserPlus, Trash2, Edit2, Users, Crown, Filter, Search } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
 
@@ -45,6 +45,30 @@ interface Employee {
   role?: string;
 }
 
+const ROLE_PRIORITY: Record<string, number> = {
+  'VVIP': 1,
+  'VIP': 2,
+  'VIP1': 3,
+  'Normal': 4
+};
+
+const DEPARTMENTS = [
+  'MytelPay',
+  'IT Center',
+  'Business Center',
+  'Technical Center',
+  'Customer Care',
+  'Finance Department',
+  'Product Department',
+  'Admin Department',
+  'B2B',
+  'FBB',
+  'Public Affairs Department',
+  'Business Analysis',
+  'Risk Division',
+  'Business & Partnership Department'
+];
+
 export default function AdminPage() {
   const db = useFirestore();
   const { toast } = useToast();
@@ -53,6 +77,8 @@ export default function AdminPage() {
   
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   
   const [newEmp, setNewEmp] = useState<Partial<Employee>>({
     id: '',
@@ -62,6 +88,38 @@ export default function AdminPage() {
     role: 'Normal',
     status: 'available'
   });
+
+  const sortedAndFilteredEmployees = useMemo(() => {
+    if (!employees) return [];
+    
+    let filtered = [...employees];
+
+    // Search filter
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      filtered = filtered.filter(e => 
+        e.name.toLowerCase().includes(q) || 
+        e.id.toLowerCase().includes(q) ||
+        e.department.toLowerCase().includes(q)
+      );
+    }
+
+    // Role filter
+    if (roleFilter !== 'all') {
+      filtered = filtered.filter(e => e.role === roleFilter);
+    }
+
+    // Sorting by role priority then name
+    return filtered.sort((a, b) => {
+      const priorityA = ROLE_PRIORITY[a.role || 'Normal'] || 99;
+      const priorityB = ROLE_PRIORITY[b.role || 'Normal'] || 99;
+      
+      if (priorityA !== priorityB) {
+        return priorityA - priorityB;
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }, [employees, roleFilter, searchQuery]);
 
   const handleSave = () => {
     if (!newEmp.name || !newEmp.id) {
@@ -105,7 +163,7 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-background text-foreground p-8">
       <Toaster />
-      <header className="max-w-7xl mx-auto flex justify-between items-center mb-12">
+      <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6">
         <div className="flex items-center gap-6">
           <Link href="/remote">
             <Button variant="ghost" size="icon" className="rounded-full bg-white/5 hover:bg-white/10 text-white">
@@ -118,67 +176,111 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <ShadDialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if(!open) resetForm(); }}>
-          <ShadDialogTrigger asChild>
-            <Button className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest gap-2 h-12 px-6">
-              <UserPlus className="w-4 h-4" /> Add Participant
-            </Button>
-          </ShadDialogTrigger>
-          <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[500px]">
-            <ShadDialogHeader>
-              <ShadDialogTitle className="text-2xl font-black italic uppercase text-primary">
-                {editingEmployee ? 'Edit Participant' : 'Add New Participant'}
-              </ShadDialogTitle>
-            </ShadDialogHeader>
-            <div className="grid gap-6 py-4">
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Official Employee ID</Label>
-                <Input 
-                  disabled={!!editingEmployee}
-                  value={newEmp.id} 
-                  onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} 
-                  className="bg-white/5 border-white/10" 
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Full Name</Label>
-                <Input 
-                  value={newEmp.name} 
-                  onChange={(e) => setNewEmp({...newEmp, name: e.target.value})} 
-                  className="bg-white/5 border-white/10" 
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Position/Title</Label>
-                  <Input 
-                    value={newEmp.title} 
-                    onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} 
-                    className="bg-white/5 border-white/10" 
-                  />
+        <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
+          <div className="relative flex-1 md:min-w-[300px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+            <Input 
+              placeholder="Search participants..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="bg-white/5 border-white/10 pl-10"
+            />
+          </div>
+          
+          <Select value={roleFilter} onValueChange={setRoleFilter}>
+            <SelectTrigger className="w-[160px] bg-white/5 border-white/10 text-white font-bold uppercase text-[10px] tracking-widest">
+              <Filter className="w-3 h-3 mr-2" />
+              <SelectValue placeholder="All Roles" />
+            </SelectTrigger>
+            <SelectContent className="bg-card border-white/10 text-white">
+              <SelectItem value="all">All Roles</SelectItem>
+              <SelectItem value="VVIP">VVIP (Admin)</SelectItem>
+              <SelectItem value="VIP">VIP</SelectItem>
+              <SelectItem value="VIP1">VIP1</SelectItem>
+              <SelectItem value="Normal">Normal</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <ShadDialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if(!open) resetForm(); }}>
+            <ShadDialogTrigger asChild>
+              <Button className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest gap-2 h-12 px-6">
+                <UserPlus className="w-4 h-4" /> Add Participant
+              </Button>
+            </ShadDialogTrigger>
+            <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[500px]">
+              <ShadDialogHeader>
+                <ShadDialogTitle className="text-2xl font-black italic uppercase text-primary">
+                  {editingEmployee ? 'Edit Participant' : 'Add New Participant'}
+                </ShadDialogTitle>
+              </ShadDialogHeader>
+              <div className="grid gap-6 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Official ID</Label>
+                    <Input 
+                      disabled={!!editingEmployee}
+                      value={newEmp.id} 
+                      onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} 
+                      className="bg-white/5 border-white/10" 
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Full Name</Label>
+                    <Input 
+                      value={newEmp.name} 
+                      onChange={(e) => setNewEmp({...newEmp, name: e.target.value})} 
+                      className="bg-white/5 border-white/10" 
+                    />
+                  </div>
                 </div>
+                
                 <div className="grid gap-2">
-                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Gala Role</Label>
-                  <Select value={newEmp.role} onValueChange={(val) => setNewEmp({...newEmp, role: val})}>
+                  <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Department</Label>
+                  <Select value={newEmp.department} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
                     <SelectTrigger className="bg-white/5 border-white/10 text-white">
-                      <SelectValue />
+                      <SelectValue placeholder="Select Department" />
                     </SelectTrigger>
                     <SelectContent className="bg-card border-white/10 text-white">
-                      <SelectItem value="Normal">Normal Participant</SelectItem>
-                      <SelectItem value="VIP">VIP (2 Spins)</SelectItem>
-                      <SelectItem value="VVIP">VVIP (Unlimited)</SelectItem>
+                      {DEPARTMENTS.map(dept => (
+                        <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Position/Title</Label>
+                    <Input 
+                      value={newEmp.title} 
+                      onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} 
+                      className="bg-white/5 border-white/10" 
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Gala Role</Label>
+                    <Select value={newEmp.role} onValueChange={(val) => setNewEmp({...newEmp, role: val})}>
+                      <SelectTrigger className="bg-white/5 border-white/10 text-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-card border-white/10 text-white">
+                        <SelectItem value="VVIP">VVIP (Super Admin)</SelectItem>
+                        <SelectItem value="VIP">VIP</SelectItem>
+                        <SelectItem value="VIP1">VIP1</SelectItem>
+                        <SelectItem value="Normal">Normal Participant</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               </div>
-            </div>
-            <ShadDialogFooter>
-              <Button onClick={handleSave} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">
-                Save Participant
-              </Button>
-            </ShadDialogFooter>
-          </ShadDialogContent>
-        </ShadDialog>
+              <ShadDialogFooter>
+                <Button onClick={handleSave} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">
+                  Save Participant
+                </Button>
+              </ShadDialogFooter>
+            </ShadDialogContent>
+          </ShadDialog>
+        </div>
       </header>
 
       <main className="max-w-7xl mx-auto">
@@ -194,7 +296,7 @@ export default function AdminPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {employees?.map((emp) => (
+              {sortedAndFilteredEmployees.map((emp) => (
                 <TableRow key={emp.id} className="border-white/5 hover:bg-white/5 transition-colors">
                   <TableCell>
                     <div className="flex items-center gap-4 py-2">
@@ -213,6 +315,7 @@ export default function AdminPage() {
                     <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${
                       emp.role === 'VVIP' ? 'bg-secondary/20 text-secondary border border-secondary/30' :
                       emp.role === 'VIP' ? 'bg-primary/20 text-primary border border-primary/30' :
+                      emp.role === 'VIP1' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
                       'bg-white/5 text-white/40'
                     }`}>
                       {emp.role === 'VVIP' ? <Crown className="w-3 h-3" /> : <Users className="w-3 h-3" />}
@@ -231,6 +334,13 @@ export default function AdminPage() {
                   </TableCell>
                 </TableRow>
               ))}
+              {sortedAndFilteredEmployees.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-32 text-center text-muted-foreground uppercase font-bold tracking-widest opacity-50">
+                    No participants found...
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>
