@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo } from 'react';
@@ -20,7 +19,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, AlertTriangle } from 'lucide-react';
+import { RefreshCcw, AlertTriangle, Trophy } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
 import {
   AlertDialog,
@@ -50,17 +49,14 @@ export default function DisplayPage() {
   const { toast } = useToast();
   const [isResetting, setIsResetting] = useState(false);
   
-  // Stable list of employees for the carousel to prevent shifting during spin
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
 
-  // Ensure user is signed in anonymously to allow writes
   useEffect(() => {
     if (!isUserLoading && !user) {
       initiateAnonymousSignIn(auth);
     }
   }, [user, isUserLoading, auth]);
 
-  // Memoized references for hooks
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
@@ -69,30 +65,23 @@ export default function DisplayPage() {
   const { data: employees, isLoading: isLoadingEmployees } = useCollection(employeesRef);
   const { data: winners } = useCollection(winnersQuery);
 
-  // Capture current available employees when spin starts
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
-      // Only include available ones at start
       const participants = employees.filter(e => e.status === 'available');
       setSpinParticipants(participants);
     } else if (!gameState?.isSpinning && !gameState?.currentWinnerId) {
-      // Clear participants if not spinning and no winner is shown (ready for next)
       setSpinParticipants([]);
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, employees, spinParticipants.length]);
 
-  // If we have a winner and are not spinning, ensure that winner is in the display list
   const displayEmployees = useMemo(() => {
     if (gameState?.isSpinning) return spinParticipants;
     if (gameState?.currentWinnerId && employees) {
-      // If we stopped, we might need the previous spin list but ensuring the winner is present
-      // To keep it simple and smooth, if we have a winner, we show the list that was used during spin
       return spinParticipants.length > 0 ? spinParticipants : employees.filter(e => e.status === 'available' || e.id === gameState.currentWinnerId);
     }
     return employees?.filter(e => e.status === 'available') || [];
   }, [gameState?.isSpinning, gameState?.currentWinnerId, spinParticipants, employees]);
 
-  // Seed data logic
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || !employees || employees.length > 0 || isLoadingEmployees) return;
@@ -133,28 +122,17 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, employeesRef, gameStateRef]);
 
-  // Handle Reset logic
   const handleReset = useCallback(() => {
-    if (!user) {
-      toast({ variant: "destructive", title: "Authentication Error", description: "You must be signed in to reset the session." });
-      return;
-    }
-
+    if (!user) return;
     setIsResetting(true);
-
-    // 1. Delete all winners
     winners?.forEach(winner => {
       deleteDocumentNonBlocking(doc(db, 'winners', winner.id));
     });
-
-    // 2. Set all employees back to available
     employees?.forEach(employee => {
       if (employee.status !== 'available') {
         updateDocumentNonBlocking(doc(db, 'employees', employee.id), { status: 'available' });
       }
     });
-
-    // 3. Reset game state
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: false,
       triggerBy: '',
@@ -162,29 +140,18 @@ export default function DisplayPage() {
       activeVip: '',
       lastUpdate: Date.now()
     });
-
     setSpinParticipants([]);
     setTimeout(() => setIsResetting(false), 1000);
-
-    toast({
-      title: "Session Reset Successful",
-      description: "Leaderboard cleared and all participants are back in the pool.",
-    });
+    toast({ title: "Reset Successful", description: "Hall of Fame has been cleared." });
   }, [winners, employees, db, gameStateRef, toast, user]);
 
-  // Handle winner processing logic
   const handleProcessWinner = useCallback(async () => {
     if (!employees || !user) return;
-
     try {
-      // Use the actual current employee list for GenAI to pick from available ones
       const result = await selectWinner({ employees });
-
       if (result.winnerId) {
         const winnerData = employees.find(e => e.id === result.winnerId);
         if (!winnerData) return;
-
-        // Record in winner history
         const winnerHistoryRef = doc(collection(db, 'winners'));
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerHistoryRef.id,
@@ -193,33 +160,23 @@ export default function DisplayPage() {
           imageUrl: winnerData.imageUrl,
           title: winnerData.title,
           timestamp: Date.now(),
-          prizeRank: 'Employee Award 2025'
+          prizeRank: 'Excellence Award 2025'
         }, { merge: true });
-
-        // Update employee status to 'won'
         const winnerRef = doc(db, 'employees', result.winnerId);
         updateDocumentNonBlocking(winnerRef, { status: 'won' });
-
-        // Signal completion to all clients
         updateDocumentNonBlocking(gameStateRef, {
           isSpinning: false,
           currentWinnerId: result.winnerId,
           lastUpdate: Date.now()
         });
       } else {
-        toast({
-          variant: "destructive",
-          title: "Selection Failed",
-          description: result.reason || "Could not select a winner.",
-        });
         updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       }
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
     }
-  }, [employees, db, gameStateRef, toast, user]);
+  }, [employees, db, gameStateRef, user]);
 
-  // Monitor spinning state to trigger winner processing after 5 seconds
   useEffect(() => {
     if (gameState?.isSpinning) {
       const timer = setTimeout(() => {
@@ -229,21 +186,21 @@ export default function DisplayPage() {
     }
   }, [gameState?.isSpinning, handleProcessWinner]);
 
-  if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse">Initializing Gala Experience...</div>;
+  if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse">Initializing Gala...</div>;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col overflow-hidden">
       <Toaster />
       
-      <header className="p-8 flex justify-between items-center border-b border-white/5 bg-black/20 backdrop-blur-md z-30">
+      <header className="p-8 flex justify-between items-center border-b border-white/5 bg-black/40 backdrop-blur-xl z-30">
         <div className="flex items-center gap-6">
-          <div className="w-16 h-16 relative">
-            <div className="absolute inset-0 bg-primary rounded-full animate-pulse opacity-20" />
-            <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary">M</div>
+          <div className="w-16 h-16 relative animate-float">
+            <div className="absolute inset-0 bg-primary rounded-full blur-xl opacity-40" />
+            <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary bg-black">M</div>
           </div>
           <div>
-            <h1 className="text-4xl font-black tracking-tighter text-white uppercase italic">Year End Employee Awards 2025</h1>
-            <p className="text-primary font-medium tracking-widest uppercase text-xs opacity-80">MytelPay Interactive Lucky Draw</p>
+            <h1 className="text-4xl font-black tracking-tighter text-white uppercase italic">Year-End Review & Awards Ceremony</h1>
+            <p className="text-secondary font-bold tracking-[0.4em] uppercase text-xs">MytelPay - PAY IT YOUR WAY</p>
           </div>
         </div>
         <div className="flex items-center gap-8">
@@ -256,33 +213,33 @@ export default function DisplayPage() {
                 className="border-primary/20 hover:bg-primary/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
               >
                 <RefreshCcw className={`w-4 h-4 mr-2 ${isResetting ? 'animate-spin' : ''}`} />
-                {isResetting ? 'Resetting...' : 'Reset Session'}
+                Reset Session
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent className="bg-card border-primary/20">
               <AlertDialogHeader>
                 <AlertDialogTitle className="text-primary flex items-center gap-2">
                   <AlertTriangle className="w-5 h-5 text-secondary" />
-                  Confirm Hard Reset
+                  Confirm Reset
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-muted-foreground">
-                  This action will permanently delete all records from the Hall of Fame and reset all participant statuses to "Available". This cannot be undone.
+                  This will clear all winners and reset the lucky draw.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel className="bg-transparent border-white/10 hover:bg-white/5">Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleReset} className="bg-primary hover:bg-primary/90">
-                  Yes, Reset Everything
+                  Reset Everything
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
 
           <div className="text-right">
-            <div className="text-sm text-muted-foreground uppercase tracking-widest">VIP Remote Status</div>
+            <div className="text-sm text-muted-foreground uppercase tracking-widest">VIP Connection</div>
             <div className="flex items-center gap-2 justify-end">
                <div className={`w-3 h-3 rounded-full ${gameState.activeVip ? 'bg-green-500 shadow-[0_0_10px_green]' : 'bg-gray-700'}`} />
-               <span className="font-bold">{gameState.activeVip || 'Waiting for VIP...'}</span>
+               <span className="font-bold text-white">{gameState.activeVip || 'Waiting...'}</span>
             </div>
           </div>
         </div>
@@ -290,7 +247,7 @@ export default function DisplayPage() {
 
       <main className="flex-1 flex overflow-hidden">
         <section className="flex-1 relative flex flex-col justify-center items-center">
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/10 to-transparent pointer-events-none" />
           
           <div className="w-full max-w-6xl">
             <SlotMachine 
@@ -303,31 +260,32 @@ export default function DisplayPage() {
           <div className="mt-12 text-center z-10">
              {gameState.isSpinning ? (
                <div className="flex flex-col items-center gap-4">
-                 <div className="text-4xl font-black italic uppercase tracking-tighter text-secondary animate-bounce">Spinning...</div>
-                 <div className="px-6 py-2 bg-secondary/20 border border-secondary text-secondary rounded-full font-bold uppercase text-sm tracking-widest">
+                 <div className="text-5xl font-black italic uppercase tracking-tighter text-secondary animate-bounce text-gold">Spinning...</div>
+                 <div className="px-8 py-3 bg-primary/20 border-2 border-primary text-white rounded-full font-bold uppercase text-sm tracking-widest glow-pink">
                    Triggered by: {gameState.triggerBy || 'System'}
                  </div>
                </div>
              ) : (
-               <div className="text-2xl font-bold text-white/40 uppercase tracking-[0.4em]">Waiting for Spin</div>
+               <div className="text-2xl font-bold text-white/30 uppercase tracking-[0.6em] italic">Get ready to celebrate success</div>
              )}
           </div>
         </section>
 
-        <aside className="w-[400px] border-l border-white/5 bg-black/40 backdrop-blur-3xl overflow-y-auto">
-          <div className="p-8">
-            <h2 className="text-2xl font-bold mb-8 flex items-center gap-3">
-              <span className="text-primary text-3xl italic font-black">2025</span> Hall of Fame
+        <aside className="w-[420px] border-l border-white/5 bg-black/60 backdrop-blur-3xl overflow-y-auto">
+          <div className="p-10">
+            <h2 className="text-3xl font-black mb-10 flex items-center gap-4 italic uppercase">
+              <Trophy className="w-8 h-8 text-secondary" />
+              <span className="text-gold">Hall of Fame</span>
             </h2>
             <SidebarWinners winners={winners || []} />
           </div>
         </aside>
       </main>
 
-      <footer className="h-16 bg-primary border-t border-primary/20 flex items-center px-8 text-white font-bold text-sm tracking-widest uppercase">
+      <footer className="h-20 bg-primary border-t-4 border-secondary/50 flex items-center px-10 text-white font-black text-sm tracking-[0.2em] uppercase">
         <div className="flex-1 overflow-hidden whitespace-nowrap">
           <div className="inline-block animate-marquee">
-            Lucky Draw Live • Happy New Year 2025 • Celebrate Success • MytelPay Community • Winner Announcement Ongoing • 
+            TOGETHER! • SLAY BAR & GRILL • NO.1, MOE KAUNG RD, YANKIN TOWNSHIP, YANGON • FEBRUARY 04, 2026 • CELEBRATING SUCCESS • MYTELPAY GALA NIGHT • 
           </div>
         </div>
       </footer>
@@ -335,7 +293,7 @@ export default function DisplayPage() {
       <style jsx>{`
         .animate-marquee {
           display: inline-block;
-          animation: marquee 20s linear infinite;
+          animation: marquee 30s linear infinite;
         }
         @keyframes marquee {
           0% { transform: translateX(100%); }

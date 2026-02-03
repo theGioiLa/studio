@@ -1,30 +1,29 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 7%;
+    --background: 324 100% 7%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 10%;
+    --card: 324 100% 10%;
     --card-foreground: 0 0% 98%;
-    --popover: 0 0% 7%;
+    --popover: 324 100% 7%;
     --popover-foreground: 0 0% 98%;
-    --primary: 324 100% 46%; /* MytelPay Pink */
+    --primary: 324 100% 46%; /* MytelPay Pink #ED008C */
     --primary-foreground: 0 0% 100%;
-    --secondary: 33 94% 54%; /* Highlight Orange */
+    --secondary: 45 100% 50%; /* Gold #FFD700 */
     --secondary-foreground: 0 0% 7%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 65%;
+    --muted: 324 30% 15%;
+    --muted-foreground: 324 20% 65%;
     --accent: 324 100% 46%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
+    --border: 324 50% 20%;
+    --input: 324 50% 20%;
     --ring: 324 100% 46%;
-    --radius: 0.75rem;
+    --radius: 1rem;
   }
 }
 
@@ -35,20 +34,35 @@
   body {
     @apply bg-background text-foreground font-body;
     background-image: 
-      radial-gradient(circle at 50% 50%, rgba(237, 0, 140, 0.05) 0%, transparent 50%),
-      radial-gradient(circle at 80% 20%, rgba(247, 148, 29, 0.03) 0%, transparent 40%);
+      radial-gradient(circle at 50% 50%, rgba(237, 0, 140, 0.15) 0%, transparent 60%),
+      radial-gradient(circle at 80% 20%, rgba(255, 215, 0, 0.05) 0%, transparent 40%),
+      url("https://www.transparenttextures.com/patterns/stardust.png");
     background-attachment: fixed;
   }
 }
 
-.galaxy-gradient {
-  background: linear-gradient(135deg, #121212 0%, #1a1a1a 100%);
+.gala-card {
+  @apply bg-card/60 backdrop-blur-xl border-primary/30 shadow-[0_0_30px_rgba(237,0,140,0.2)];
+}
+
+.text-gold {
+  @apply bg-gradient-to-b from-[#FFEAA1] via-[#F7941D] to-[#B87333] bg-clip-text text-transparent;
+}
+
+.glow-gold {
+  box-shadow: 0 0 25px rgba(247, 148, 29, 0.4);
 }
 
 .glow-pink {
-  box-shadow: 0 0 20px rgba(237, 0, 140, 0.4);
+  box-shadow: 0 0 25px rgba(237, 0, 140, 0.4);
 }
 
-.glow-orange {
-  box-shadow: 0 0 20px rgba(247, 148, 29, 0.4);
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+  100% { transform: translateY(0px); }
+}
+
+.animate-float {
+  animation: float 4s ease-in-out infinite;
 }
