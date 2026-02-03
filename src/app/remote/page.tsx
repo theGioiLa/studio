@@ -20,8 +20,13 @@ import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, ShieldCheck, Settings, Crow
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-const GLOBAL_WINNER_LIMIT = 15;
 const VIP_SPIN_LIMIT = 2;
+
+interface Prize {
+  id: string;
+  name: string;
+  quantity: number;
+}
 
 function RemoteContent() {
   const db = useFirestore();
@@ -32,7 +37,17 @@ function RemoteContent() {
   const [loginError, setLoginError] = useState('');
 
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
+  const prizesRef = useMemoFirebase(() => collection(db, 'prizes'), [db]);
+  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
+  const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
+  
   const { data: employees } = useCollection(employeesRef);
+  const { data: prizes } = useCollection<Prize>(prizesRef);
+  const { data: allWinners } = useCollection(winnersQuery);
+  const { data: gameState } = useDoc(gameStateRef);
+
+  const vipUsageRef = useMemoFirebase(() => loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null, [db, loggedInVip]);
+  const { data: vipUsage } = useDoc(vipUsageRef);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -40,18 +55,15 @@ function RemoteContent() {
     }
   }, [user, isUserLoading, auth]);
 
-  const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
-  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
-  const vipUsageRef = useMemoFirebase(() => loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null, [db, loggedInVip]);
-  
-  const { data: gameState } = useDoc(gameStateRef);
-  const { data: allWinners } = useCollection(winnersQuery);
-  const { data: vipUsage } = useDoc(vipUsageRef);
-
   const totalWinnersCount = allWinners?.length || 0;
-  const currentVipSpins = vipUsage?.spinCount || 0;
   
-  const isGalaComplete = totalWinnersCount >= GLOBAL_WINNER_LIMIT;
+  const totalAwardCapacity = useMemo(() => {
+    if (!prizes) return 0;
+    return prizes.reduce((acc, p) => acc + (p.quantity || 0), 0);
+  }, [prizes]);
+
+  const currentVipSpins = vipUsage?.spinCount || 0;
+  const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
   
   // Unlimited for Super Admin and VVIP
   const hasUnlimitedSpins = loggedInVip?.role === 'Super Admin' || loggedInVip?.role === 'VVIP';
@@ -75,7 +87,7 @@ function RemoteContent() {
     e.preventDefault();
     if (!employees) return;
 
-    const found = employees.find(e => e.id.toLowerCase() === vipIdInput.toLowerCase());
+    const found = (employees as any[]).find(e => e.id.toLowerCase() === vipIdInput.toLowerCase());
     if (found) {
       setLoggedInVip({
         id: found.id,
@@ -171,7 +183,7 @@ function RemoteContent() {
             <motion.div key="complete" className="text-center p-8 bg-card/40 rounded-[2rem] border border-secondary/30">
               <CheckCircle2 className="w-20 h-20 text-secondary mx-auto mb-6" />
               <h2 className="text-3xl font-black text-white italic uppercase mb-2">Gala Complete</h2>
-              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest">All 15 awards presented</p>
+              <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest">All {totalAwardCapacity} awards presented</p>
             </motion.div>
           ) : gameState?.isSpinning ? (
             <motion.div key="spinning" className="text-center">

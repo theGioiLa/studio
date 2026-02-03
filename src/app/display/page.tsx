@@ -100,7 +100,7 @@ export default function DisplayPage() {
   
   const totalAwardCapacity = useMemo(() => {
     if (!prizes) return 0;
-    return prizes.reduce((acc, p) => acc + p.quantity, 0);
+    return prizes.reduce((acc, p) => acc + (p.quantity || 0), 0);
   }, [prizes]);
 
   const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
@@ -367,9 +367,9 @@ export default function DisplayPage() {
 
       <Dialog open={showWinnerDialog} onOpenChange={setShowWinnerDialog}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem]">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Winner Celebration</DialogTitle>
-            <DialogDescription>A winner has been selected from the lucky draw pool.</DialogDescription>
+          <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
+            <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
+            <DialogDescription className="text-white/60 text-center font-bold">A new winner has been selected from the awards pool.</DialogDescription>
           </DialogHeader>
           <div className="relative p-10 flex flex-col items-center text-center">
             <div className="absolute top-6 right-6 z-50"><Button variant="ghost" size="icon" onClick={closeWinnerDialog} className="text-white/40 hover:text-white rounded-full"><X className="w-6 h-6" /></Button></div>
