@@ -269,14 +269,16 @@ export default function AdminPage() {
   const toggleRoleSelection = (role: string, roleEmps: Employee[]) => {
     const currentList = newPrize.eligibleEmployeeIds || [];
     const roleIds = roleEmps.map(e => e.id);
-    const allRoleSelected = roleIds.every(id => currentList.includes(id));
+    const areAllInCurrentList = roleIds.every(id => currentList.includes(id));
 
-    if (allRoleSelected) {
+    if (areAllInCurrentList) {
+      // If all are selected, deselect them
       setNewPrize({ 
         ...newPrize, 
         eligibleEmployeeIds: currentList.filter(id => !roleIds.includes(id)) 
       });
     } else {
+      // If some or none are selected, select all
       const newList = Array.from(new Set([...currentList, ...roleIds]));
       setNewPrize({ ...newPrize, eligibleEmployeeIds: newList });
     }
@@ -548,7 +550,7 @@ export default function AdminPage() {
       {/* Prize Dialog */}
       <Dialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
         <DialogContent className="bg-card border-white/10 text-white sm:max-w-[750px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
-          <div className="p-6 border-b border-white/5">
+          <div className="p-6 border-b border-white/5 shrink-0">
             <DialogTitle className="text-2xl font-black italic uppercase text-secondary">Manage Prize Tier</DialogTitle>
           </div>
           
@@ -622,7 +624,11 @@ export default function AdminPage() {
                             }}
                             className="h-6 text-[8px] uppercase font-black hover:bg-white/5 text-white/40 hover:text-white"
                           >
-                            {allRoleSelected ? <><Square className="w-3 h-3 mr-1" /> Deselect All</> : <><CheckSquare className="w-3 h-3 mr-1" /> Select All</>}
+                            {allRoleSelected ? (
+                              <><CheckSquare className="w-3 h-3 mr-1" /> Deselect All</>
+                            ) : (
+                              <><Square className="w-3 h-3 mr-1" /> Select All</>
+                            )}
                           </Button>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -664,7 +670,7 @@ export default function AdminPage() {
             </div>
           </ScrollArea>
 
-          <div className="p-6 border-t border-white/5 bg-card">
+          <div className="p-6 border-t border-white/5 bg-card shrink-0">
             <Button onClick={handleSavePrize} className="w-full bg-secondary text-black font-black uppercase italic tracking-widest h-14 rounded-2xl glow-gold">
               Save Prize Tier
             </Button>
