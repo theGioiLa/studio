@@ -1,3 +1,76 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "emp-1",
+      "description": "Employee 1",
+      "imageUrl": "https://images.unsplash.com/photo-1560250097-0b93528c311a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBoZWFkc2hvdHxlbnwwfHx8fDE3NzAwMDgyNTJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "professional headshot"
+    },
+    {
+      "id": "emp-2",
+      "description": "Employee 2",
+      "imageUrl": "https://images.unsplash.com/photo-1718209881007-c0ecdfc00f9d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8YnVzaW5lc3MlMjBwb3J0cmFpdHxlbnwwfHx8fDE3NzAwNDM4NjZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "business portrait"
+    },
+    {
+      "id": "emp-3",
+      "description": "Employee 3",
+      "imageUrl": "https://images.unsplash.com/photo-1542596594-649edbc13630?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxoYXBweSUyMGZhY2V8ZW58MHx8fHwxNzcwMDc1ODM5fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "happy face"
+    },
+    {
+      "id": "emp-4",
+      "description": "Employee 4",
+      "imageUrl": "https://images.unsplash.com/photo-1544723495-432537d12f6c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjb3Jwb3JhdGUlMjBhdmF0YXJ8ZW58MHx8fHwxNzcwMDk5Njk2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "corporate avatar"
+    },
+    {
+      "id": "emp-5",
+      "description": "Employee 5",
+      "imageUrl": "https://images.unsplash.com/photo-1535953472862-9cc610a70f8a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxzbWlsaW5nJTIwb2ZmaWNlfGVufDB8fHx8MTc3MDA5OTY5Nnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "smiling office"
+    },
+    {
+      "id": "emp-6",
+      "description": "Employee 6",
+      "imageUrl": "https://images.unsplash.com/photo-1573496358961-3c82861ab8f4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxleGVjdXRpdmUlMjB3b21hbnxlbnwwfHx8fDE3NzAwOTk2OTZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "executive woman"
+    },
+    {
+      "id": "emp-7",
+      "description": "Employee 7",
+      "imageUrl": "https://images.unsplash.com/photo-1701971655453-f373b231bade?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8bW9kZXJuJTIwbWFufGVufDB8fHx8MTc3MDA5OTY5Nnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "modern man"
+    },
+    {
+      "id": "emp-8",
+      "description": "Employee 8",
+      "imageUrl": "https://images.unsplash.com/photo-1612362426872-b42e80d6b94d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxkaXZlcnNlJTIwZ3JvdXB8ZW58MHx8fHwxNzcwMDk5Njk2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "diverse group"
+    },
+    {
+      "id": "emp-9",
+      "description": "Employee 9",
+      "imageUrl": "https://images.unsplash.com/photo-1752650733890-8d99f5a4bc70?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxmcmllbmRseSUyMGVtcGxveWVlfGVufDB8fHx8MTc3MDA5OTY5Nnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "friendly employee"
+    },
+    {
+      "id": "emp-10",
+      "description": "Employee 10",
+      "imageUrl": "https://images.unsplash.com/photo-1700683533670-2a9eaf3206dc?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHx0ZWFtJTIwbGVhZHxlbnwwfHx8fDE3NzAwOTk2OTZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "team lead"
+    },
+    {
+      "id": "emp-11",
+      "description": "Employee 11",
+      "imageUrl": "https://images.unsplash.com/photo-1757039068305-c8222ec8825e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxkZXZlbG9wZXIlMjBoZWFkc2hvdHxlbnwwfHx8fDE3NzAwMzI0NDh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "developer headshot"
+    },
+    {
+      "id": "emp-12",
+      "description": "Employee 12",
+      "imageUrl": "https://images.unsplash.com/photo-1590650213165-c1fef80648c4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxvZmZpY2UlMjBtYW5hZ2VyfGVufDB8fHx8MTc3MDA5OTY5Nnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "office manager"
+    }
+  ]
 }
