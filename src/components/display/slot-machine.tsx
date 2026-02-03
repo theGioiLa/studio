@@ -26,14 +26,14 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const containerRef = useRef<HTMLDivElement>(null);
   const itemWidth = 320; // card width (300) + margin (20)
   
-  // Create a repeated list for infinite scroll feel
-  const repeatedEmployees = [...employees, ...employees, ...employees, ...employees, ...employees];
+  // Create a repeated list for infinite scroll feel - increased repetition for long spins
+  const repeatedEmployees = [...employees, ...employees, ...employees, ...employees, ...employees, ...employees, ...employees];
   
   // Reset random offset when a new spin starts
   useEffect(() => {
     if (isSpinning) {
-      // Add a random jitter between -80px and 80px to stop at different positions on the card
-      setRandomOffset((Math.random() - 0.5) * 160);
+      // Add a random jitter to stop at different positions on the card (center is 0)
+      setRandomOffset((Math.random() - 0.5) * 120);
     }
   }, [isSpinning]);
 
@@ -43,30 +43,39 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
     const animate = () => {
       if (isSpinning) {
-        // High speed spin: decrease X
-        currentX -= 60;
-        // Keep it looping within a reasonable range
+        // High speed spin: decrease X for right-to-left movement feel
+        currentX -= 70; // Increased speed for more excitement
+        
+        // Loop back to start of the middle set to keep it "infinite"
         const totalSetWidth = employees.length * itemWidth;
-        if (currentX < -(totalSetWidth * 3)) {
+        if (currentX < -(totalSetWidth * 4)) {
           currentX += totalSetWidth;
         }
         setScrollX(currentX);
         animationFrame = requestAnimationFrame(animate);
       } else if (winnerId) {
-        // Find winner position in the pool (targeting the 3rd set for safety)
+        // Find winner position in the pool (targeting one of the middle sets for a smooth long stop)
         const winnerIndex = employees.findIndex(e => e.id === winnerId);
         
         if (winnerIndex !== -1) {
           // targetX calculation:
-          // 1. (employees.length * 2 + winnerIndex) * itemWidth: gets us to the left edge of the target card
+          // 1. (employees.length * 3 + winnerIndex) * itemWidth: gets us to the left edge of the target card in the 4th set
           // 2. + (itemWidth / 2): centers the card on the line
           // 3. + randomOffset: adds the organic jitter
-          const targetX = -( (employees.length * 2 + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
+          const targetX = -( (employees.length * 3 + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffset );
           
           // Smooth transition to target with easing
           const diff = targetX - currentX;
-          if (Math.abs(diff) > 0.5) {
-            currentX += diff * 0.08; // Smooth easing
+          
+          // If we are still spinning fast but need to stop, we might be "behind" the target.
+          // This logic ensures we always move forward to the target in the next available set.
+          if (diff > 0) {
+             currentX -= employees.length * itemWidth;
+          }
+
+          if (Math.abs(diff) > 0.1) {
+            // Smaller easing factor (0.05) makes the stop feel much longer and more "natural" (physical momentum)
+            currentX += diff * 0.05; 
             setScrollX(currentX);
             animationFrame = requestAnimationFrame(animate);
           } else {
