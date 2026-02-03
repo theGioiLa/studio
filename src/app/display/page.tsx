@@ -37,6 +37,9 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogHeader,
 } from "@/components/ui/dialog";
 
 interface Employee {
@@ -390,6 +393,11 @@ export default function DisplayPage() {
           <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-secondary/10 pointer-events-none" />
           
           <div className="relative p-12 flex flex-col items-center text-center">
+            <DialogHeader className="sr-only">
+              <DialogTitle>Winner Celebration</DialogTitle>
+              <DialogDescription>A celebratory reveal of the lucky draw winner.</DialogDescription>
+            </DialogHeader>
+
             <div className="absolute top-6 right-6 z-50">
                <Button variant="ghost" size="icon" onClick={closeWinnerDialog} className="text-white/40 hover:text-white rounded-full">
                  <X className="w-8 h-8" />
