@@ -3,23 +3,23 @@ export const employees = [
       "id": "300756",
       "name": "Mr. Khin Maung Soe",
       "position": "Chairman",
-      "department": "",
+      "department": "Board of Directors",
       "imageUrl": "",
-      "role": "VVIP"
+      "role": "Super Admin"
     },
     {
       "id": "140383",
       "name": "Mr. Ngô Vĩnh Quý",
       "position": "Chief Executive Officer",
-      "department": "",
+      "department": "MytelPay Executive",
       "imageUrl": "",
-      "role": "VVIP"
+      "role": "Super Admin"
     },
     {
       "id": "260970",
       "name": "Daw Nilar Aye",
       "position": "Chief External Relations Officer",
-      "department": "",
+      "department": "Board of Directors",
       "imageUrl": "",
       "role": "VVIP"
     },
@@ -27,7 +27,7 @@ export const employees = [
       "id": "140358",
       "name": "Mr. Than Oo",
       "position": "Chief Financial Officer",
-      "department": "",
+      "department": "Board of Directors",
       "imageUrl": "",
       "role": "VVIP"
     },
@@ -35,7 +35,7 @@ export const employees = [
       "id": "210575",
       "name": "Mr. Zaw Lin",
       "position": "Chief Information Technology Officer",
-      "department": "",
+      "department": "Board of Directors",
       "imageUrl": "https://s3.mytel.com.mm/uiv3/W0JANWRlZjdlOWU=/Mr.Ko_Zaw_Linn_-_CIO_Mytel.jpg",
       "role": "VVIP"
     },
@@ -43,32 +43,15 @@ export const employees = [
       "id": "091181",
       "name": "Mr. Hoàng Đức Giang",
       "position": "Chief Technology Officer",
-      "department": "",
+      "department": "Board of Directors",
       "imageUrl": "",
       "role": "VVIP"
-    },
-  
-    {
-      "id": null,
-      "name": "Mr. Nguyễn Hữu Nghĩa",
-      "position": "Vice Director",
-      "department": "Business Center",
-      "imageUrl": "",
-      "role": "VIP"
-    },
-    {
-      "id": null,
-      "name": "Mr. Nguyen Khac Truong",
-      "position": "Vice Director",
-      "department": "IT Center",
-      "imageUrl": "",
-      "role": "VIP"
     },
     {
       "id": "140692",
       "name": "Mr. Nguyễn Đắc Dương",
       "position": "MytelPay CEO",
-      "department": "MytelPay",
+      "department": "MytelPay Executive",
       "imageUrl": "",
       "role": "VIP"
     },
@@ -76,7 +59,7 @@ export const employees = [
       "id": "220391",
       "name": "Mr. Nguyễn Thanh Tùng",
       "position": "MytelPay CFO",
-      "department": "MytelPay",
+      "department": "MytelPay Executive",
       "imageUrl": "",
       "role": "VIP"
     },
@@ -84,12 +67,28 @@ export const employees = [
       "id": "091097",
       "name": "Mr. Nguyen Quang Quy",
       "position": "MytelPay CTO",
-      "department": "MytelPay",
+      "department": "MytelPay Executive",
       "imageUrl": "",
       "role": "VIP"
     },
     {
-      "id": null,
+      "id": "MP001",
+      "name": "Mr. Nguyễn Hữu Nghĩa",
+      "position": "Vice Director",
+      "department": "Business Center",
+      "imageUrl": "",
+      "role": "VIP"
+    },
+    {
+      "id": "MP002",
+      "name": "Mr. Nguyen Khac Truong",
+      "position": "Vice Director",
+      "department": "IT Center",
+      "imageUrl": "",
+      "role": "VIP"
+    },
+    {
+      "id": "MP003",
       "name": "Ms. Phạm Thị Thủy",
       "position": "Director",
       "department": "Customer Care",
@@ -97,221 +96,51 @@ export const employees = [
       "role": "VIP"
     },
     {
-      "id": null,
-      "name": "Mr. Nguyễn Công Hữu",
-      "position": "Center Director",
-      "department": "IT Center",
-      "imageUrl": "",
-      "role": "VIP"
-    },
-    {
-      "id": null,
-      "name": "Mr. Nguyễn Đức Bình",
-      "position": "Vice Director",
-      "department": "Business Center",
-      "imageUrl": "",
-      "role": "VIP"
-    },
-    {
-      "id": null,
-      "name": "Mr. Hung",
-      "position": "Deputy Director",
-      "department": "Technical Center",
-      "imageUrl": "",
-      "role": "VIP"
-    },
-    {
-      "id": null,
-      "name": "Mr. Long",
-      "position": "Deputy Director",
-      "department": "Technical Center",
-      "imageUrl": "",
-      "role": "VIP"
-    },
-    {
-      "id": null,
-      "name": "Mr. Tony",
-      "position": "Vice Director",
-      "department": "B2B",
-      "imageUrl": "",
-      "role": "VIP"
-    },
-    {
-      "id": null,
-      "name": "Mr. Hai",
-      "position": "Director",
-      "department": "FBB",
-      "imageUrl": "",
-      "role": "VIP"
-    },
-  
-    {
-      "id": null,
+      "id": "MP004",
       "name": "Mr. Myint Swe",
       "position": "Head of Division",
       "department": "Public Affairs Department",
       "imageUrl": "",
-      "role": "Normal"
+      "role": "VIP1"
     },
     {
-      "id": null,
+      "id": "MP005",
       "name": "Ms. Thet Htar Swe Zin",
-      "position": "",
+      "position": "Manager",
       "department": "Public Affairs Department",
       "imageUrl": "",
-      "role": "Normal"
+      "role": "VIP1"
     },
     {
-      "id": null,
+      "id": "MP006",
       "name": "Mr. Kaung Tin Sett",
-      "position": "",
+      "position": "Staff",
       "department": "Business Analysis",
       "imageUrl": "",
-      "role": "Normal"
+      "role": "VIP1"
     },
     {
-      "id": null,
+      "id": "MP007",
       "name": "Ms. Wint War Shwe Yee",
-      "position": "",
+      "position": "Staff",
       "department": "Customer Care",
       "imageUrl": "",
-      "role": "Normal"
+      "role": "VIP1"
     },
-  
     {
-      "id": null,
+      "id": "MP008",
       "name": "Ms. Pyae Pyae Lin",
-      "position": "",
+      "position": "Staff",
       "department": "Business & Partnership Department",
       "imageUrl": "",
-      "role": "Normal"
+      "role": "VIP1"
     },
     {
-      "id": null,
+      "id": "MP009",
       "name": "Ms. May Thazin Soe",
-      "position": "",
+      "position": "Staff",
       "department": "Finance Department",
       "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Hsu Myat Khine",
-      "position": "",
-      "department": "Product Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Wai Hnin Thuzar",
-      "position": "",
-      "department": "Finance Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Mr. Aung Myint Myat",
-      "position": "",
-      "department": "Risk Division",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Ye Mar Thin",
-      "position": "",
-      "department": "Finance Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Khine Wint War",
-      "position": "",
-      "department": "Finance Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Mr. Aung Zaw Hein",
-      "position": "",
-      "department": "Admin Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Pan Ei Ei Soe",
-      "position": "",
-      "department": "Finance Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Mr. Wai Shan Phyo",
-      "position": "",
-      "department": "Product Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Nang Mywe Noon",
-      "position": "",
-      "department": "Product Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Mr. Myat Thiha Htun",
-      "position": "",
-      "department": "Product Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Mr. Kaung Sithu Soe Wai",
-      "position": "",
-      "department": "Product Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Yadanar",
-      "position": "",
-      "department": "Finance Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Mr. Kyaw Kyaw Khaing",
-      "position": "",
-      "department": "Business & Partnership Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Nway Thiri Nyein",
-      "position": "",
-      "department": "Admin Department",
-      "imageUrl": "",
-      "role": "Normal"
-    },
-    {
-      "id": null,
-      "name": "Ms. Myat Kay Khine",
-      "position": "",
-      "department": "Business & Partnership Department",
-      "imageUrl": "",
-      "role": "Normal"
+      "role": "VIP1"
     }
   ]

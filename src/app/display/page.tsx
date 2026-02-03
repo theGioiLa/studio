@@ -50,6 +50,7 @@ interface Employee {
   department: string;
   imageUrl: string;
   status: 'available' | 'won';
+  role: string;
 }
 
 const GLOBAL_WINNER_LIMIT = 15;
@@ -121,7 +122,7 @@ export default function DisplayPage() {
       if (!user || isLoadingEmployees) return;
       
       rawEmployees.forEach((emp) => {
-        const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
+        const docId = emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '');
         const existing = employees?.find(e => e.id === docId);
         if (!existing) {
           const employeeData: Employee = {
@@ -130,7 +131,8 @@ export default function DisplayPage() {
             title: emp.position || 'Gala Participant',
             department: emp.department || 'MytelPay',
             imageUrl: emp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
-            status: 'available'
+            status: 'available',
+            role: emp.role || 'VIP1'
           };
           setDocumentNonBlocking(doc(db, 'employees', docId), employeeData, { merge: true });
         }
@@ -180,7 +182,7 @@ export default function DisplayPage() {
       winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
       
       rawEmployees.forEach((emp) => {
-          const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
+          const docId = emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '');
           setDocumentNonBlocking(doc(db, 'employees', docId), { status: 'available' }, { merge: true });
       });
 
