@@ -74,7 +74,7 @@ export default function DisplayPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [spinParticipants, setSpinParticipants] = useState<Employee[]>([]);
-  const [countdown, setCountdown] = useState(5);
+  const [countdown, setCountdown] = useState(0);
   
   const isProcessingRef = useRef(false);
   const hasResetStaleState = useRef(false);
@@ -238,6 +238,8 @@ export default function DisplayPage() {
   const handleProcessWinner = useCallback(async () => {
     // Critical: Multi-layered safety check to prevent double winners
     if (!user || isProcessingRef.current) return;
+    
+    // Check current state again to be absolutely sure
     if (gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
       if (gameState?.isSpinning) updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
       return;
@@ -294,7 +296,7 @@ export default function DisplayPage() {
     } catch (error) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
     } finally {
-      // We don't reset isProcessingRef until the dialog is closed to prevent overlapping spins
+      // isProcessingRef is kept true until Dialog is fully handled
     }
   }, [db, gameStateRef, user, spinParticipants, gameState?.isSpinning, gameState?.currentWinnerId, currentPrizeTier, totalWinnersCount, totalAwardCapacity]);
 
@@ -322,6 +324,7 @@ export default function DisplayPage() {
     if (gameState?.currentWinnerId && !showWinnerDialog) {
       setCountdown(5);
       setShowWinnerDialog(true);
+      // Disable remote by setting showResult to true
       updateDocumentNonBlocking(gameStateRef, { showResult: true, lastUpdate: Date.now() });
     }
   }, [gameState?.currentWinnerId, gameStateRef, showWinnerDialog]);
@@ -421,8 +424,9 @@ export default function DisplayPage() {
         <div className="flex-1 overflow-hidden whitespace-nowrap"><div className="inline-block animate-marquee">TOGETHER! • MYTELPAY GALA NIGHT 2025 • CELEBRATING SUCCESS • PAY IT YOUR WAY • </div></div>
       </footer>
 
+      {/* WINNER DIALOG - NO CLOSE BUTTON (HIDDEN WITH [&>button]:hidden) */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem]">
+        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&>button]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
             <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
             <DialogDescription className="text-white/60 text-center font-bold">A new winner has been selected from the awards pool.</DialogDescription>
