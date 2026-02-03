@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
+import { useEffect, Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { 
   useFirestore, 
@@ -17,12 +16,10 @@ import {
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { Trophy, RefreshCw, ArrowLeft, Lock, Key, AlertCircle, CheckCircle2, Settings } from 'lucide-react';
+import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, ShieldCheck, Settings, Crown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { employees as rawEmployees } from '../display/employees';
 
-const SUPER_ADMIN_IDS = ['300756', '140383']; // Chairman & CEO
 const GLOBAL_WINNER_LIMIT = 15;
 const VIP_SPIN_LIMIT = 2;
 
@@ -36,24 +33,6 @@ function RemoteContent() {
 
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const { data: employees } = useCollection(employeesRef);
-
-  // Dynamically generate authorized VIP list from Firestore data or fallback to raw
-  const authorizedVips = useMemo(() => {
-    const list = employees && employees.length > 0 ? employees : rawEmployees.map(e => ({
-      ...e,
-      id: (e.id || e.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString(),
-      role: e.role || 'Normal'
-    }));
-
-    return list
-      .filter((e: any) => e.role !== 'Normal')
-      .map((e: any) => ({
-        id: e.id,
-        name: e.name,
-        role: e.role === 'VVIP' ? 'admin' : 'vip',
-        isSuperAdmin: SUPER_ADMIN_IDS.includes(e.id)
-      }));
-  }, [employees]);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -73,7 +52,10 @@ function RemoteContent() {
   const currentVipSpins = vipUsage?.spinCount || 0;
   
   const isGalaComplete = totalWinnersCount >= GLOBAL_WINNER_LIMIT;
-  const isVipLimitReached = loggedInVip?.role === 'vip' && currentVipSpins >= VIP_SPIN_LIMIT;
+  
+  // Unlimited for Super Admin and VVIP
+  const hasUnlimitedSpins = loggedInVip?.role === 'Super Admin' || loggedInVip?.role === 'VVIP';
+  const isVipLimitReached = !hasUnlimitedSpins && currentVipSpins >= VIP_SPIN_LIMIT;
   const isSpinDisabled = isGalaComplete || isVipLimitReached;
 
   const winnerInfo = useMemo(() => {
@@ -91,12 +73,19 @@ function RemoteContent() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    const found = authorizedVips.find(v => v.id.toLowerCase() === vipIdInput.toLowerCase());
+    if (!employees) return;
+
+    const found = employees.find(e => e.id.toLowerCase() === vipIdInput.toLowerCase());
     if (found) {
-      setLoggedInVip(found);
+      setLoggedInVip({
+        id: found.id,
+        name: found.name,
+        role: found.role || 'VIP1',
+        isSuperAdmin: found.role === 'Super Admin'
+      });
       setLoginError('');
     } else {
-      setLoginError('Invalid ID. Use your Official Employee ID.');
+      setLoginError('Invalid ID. Please use your official employee ID.');
     }
   };
 
@@ -112,7 +101,7 @@ function RemoteContent() {
       currentWinnerId: '',
     });
   
-    if (loggedInVip.role !== 'admin' && vipUsageRef) {
+    if (!hasUnlimitedSpins && vipUsageRef) {
       setDocumentNonBlocking(vipUsageRef, { spinCount: currentVipSpins + 1 }, { merge: true });
     }
   };
@@ -124,13 +113,13 @@ function RemoteContent() {
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-primary/20">
             <Lock className="w-10 h-10 text-primary" />
           </div>
-          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Access</h1>
-          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Enter Official ID</p>
+          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Login</h1>
+          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Authorized Guests Only</p>
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
               <Input
-                placeholder="Official ID"
+                placeholder="Enter Official ID"
                 value={vipIdInput}
                 onChange={(e) => setVipIdInput(e.target.value)}
                 className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold"
@@ -138,7 +127,7 @@ function RemoteContent() {
             </div>
             {loginError && <div className="text-destructive text-xs font-bold uppercase tracking-widest">{loginError}</div>}
             <Button type="submit" className="w-full h-14 text-lg font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest">
-              Enter Controller
+              Join Ceremony
             </Button>
           </form>
         </motion.div>
@@ -156,7 +145,7 @@ function RemoteContent() {
         </Link>
         {loggedInVip.isSuperAdmin && (
           <Link href="/admin">
-            <Button variant="outline" size="sm" className="border-secondary/30 text-secondary uppercase text-[10px] font-black tracking-widest gap-2">
+            <Button variant="outline" size="sm" className="border-secondary/30 text-secondary uppercase text-[10px] font-black tracking-widest gap-2 bg-secondary/5">
               <Settings className="w-3 h-3" /> Admin Panel
             </Button>
           </Link>
@@ -165,13 +154,14 @@ function RemoteContent() {
 
       <div className="text-center w-full mt-16 mb-8">
         <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
-          <span className="text-primary font-black uppercase tracking-widest text-[10px]">
-            {loggedInVip.isSuperAdmin ? 'Super Admin Mode' : loggedInVip.role === 'admin' ? 'VVIP Access' : 'VIP Access'}
+          <span className="text-primary font-black uppercase tracking-widest text-[10px] flex items-center gap-2">
+            {loggedInVip.role === 'Super Admin' ? <ShieldCheck className="w-3 h-3" /> : loggedInVip.role === 'VVIP' ? <Crown className="w-3 h-3" /> : null}
+            {loggedInVip.role}
           </span>
         </div>
         <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Hello, {loggedInVip.name}</h1>
         <p className="mt-2 text-[10px] text-muted-foreground uppercase font-black tracking-widest">
-          {loggedInVip.role === 'admin' ? 'Unlimited Spins' : `Spins Remaining: ${Math.max(0, VIP_SPIN_LIMIT - currentVipSpins)}`}
+          {hasUnlimitedSpins ? 'Unlimited Spin Access' : `Remaining Spins: ${Math.max(0, VIP_SPIN_LIMIT - currentVipSpins)}`}
         </p>
       </div>
 
@@ -204,10 +194,12 @@ function RemoteContent() {
             <motion.button
               onClick={handleSpin}
               disabled={isSpinDisabled}
-              className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black shadow-glow active:scale-90 transition-all disabled:opacity-50 disabled:grayscale"
+              whileTap={{ scale: 0.9 }}
+              className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black shadow-glow transition-all disabled:opacity-50 disabled:grayscale relative"
             >
+              <div className="absolute inset-0 rounded-full border-4 border-white/20 animate-ping opacity-20" />
               <span className="text-5xl italic tracking-tighter">SPIN</span>
-              <span className="text-[10px] uppercase tracking-[0.4em] mt-4">Tap to Start</span>
+              <span className="text-[10px] uppercase tracking-[0.4em] mt-4">Press to Start</span>
             </motion.button>
           )}
         </AnimatePresence>
@@ -218,7 +210,7 @@ function RemoteContent() {
 
 export default function RemotePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center">Loading Controller...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center">Connecting Controller...</div>}>
       <RemoteContent />
     </Suspense>
   );

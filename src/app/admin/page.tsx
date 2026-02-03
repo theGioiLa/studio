@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, UserPlus, Trash2, Edit2, Users, Crown, Filter, Search } from 'lucide-react';
+import { ArrowLeft, UserPlus, Trash2, Edit2, Users, ShieldCheck, Filter, Search, Crown } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
 
@@ -42,18 +42,19 @@ interface Employee {
   department: string;
   imageUrl: string;
   status: 'available' | 'won';
-  role?: string;
+  role: 'Super Admin' | 'VVIP' | 'VIP' | 'VIP1';
 }
 
 const ROLE_PRIORITY: Record<string, number> = {
-  'VVIP': 1,
-  'VIP': 2,
-  'VIP1': 3,
-  'Normal': 4
+  'Super Admin': 1,
+  'VVIP': 2,
+  'VIP': 3,
+  'VIP1': 4
 };
 
 const DEPARTMENTS = [
-  'MytelPay',
+  'Board of Directors',
+  'MytelPay Executive',
   'IT Center',
   'Business Center',
   'Technical Center',
@@ -84,8 +85,8 @@ export default function AdminPage() {
     id: '',
     name: '',
     title: '',
-    department: 'MytelPay',
-    role: 'Normal',
+    department: 'MytelPay Executive',
+    role: 'VIP1',
     status: 'available'
   });
 
@@ -99,7 +100,7 @@ export default function AdminPage() {
       const q = searchQuery.toLowerCase();
       filtered = filtered.filter(e => 
         e.name.toLowerCase().includes(q) || 
-        e.id.toLowerCase().includes(q) ||
+        (e.id && e.id.toLowerCase().includes(q)) ||
         e.department.toLowerCase().includes(q)
       );
     }
@@ -111,8 +112,8 @@ export default function AdminPage() {
 
     // Sorting by role priority then name
     return filtered.sort((a, b) => {
-      const priorityA = ROLE_PRIORITY[a.role || 'Normal'] || 99;
-      const priorityB = ROLE_PRIORITY[b.role || 'Normal'] || 99;
+      const priorityA = ROLE_PRIORITY[a.role] || 99;
+      const priorityB = ROLE_PRIORITY[b.role] || 99;
       
       if (priorityA !== priorityB) {
         return priorityA - priorityB;
@@ -123,7 +124,7 @@ export default function AdminPage() {
 
   const handleSave = () => {
     if (!newEmp.name || !newEmp.id) {
-      toast({ variant: "destructive", title: "Missing Data", description: "ID and Name are required." });
+      toast({ variant: "destructive", title: "Missing Data", description: "Official ID and Name are required." });
       return;
     }
 
@@ -131,11 +132,12 @@ export default function AdminPage() {
     const data = {
       ...newEmp,
       imageUrl: newEmp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
-      status: newEmp.status || 'available'
+      status: newEmp.status || 'available',
+      role: newEmp.role || 'VIP1'
     };
 
     setDocumentNonBlocking(doc(db, 'employees', docId), data, { merge: true });
-    toast({ title: "Success", description: editingEmployee ? "Employee updated." : "Employee added." });
+    toast({ title: "Success", description: editingEmployee ? "Participant updated." : "Participant added." });
     setIsDialogOpen(false);
     resetForm();
   };
@@ -148,7 +150,7 @@ export default function AdminPage() {
   };
 
   const resetForm = () => {
-    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay', role: 'Normal', status: 'available' });
+    setNewEmp({ id: '', name: '', title: '', department: 'MytelPay Executive', role: 'VIP1', status: 'available' });
     setEditingEmployee(null);
   };
 
@@ -158,7 +160,7 @@ export default function AdminPage() {
     setIsDialogOpen(true);
   };
 
-  if (isLoading) return <div className="h-screen bg-background flex items-center justify-center font-black text-primary animate-pulse">LOADING DASHBOARD...</div>;
+  if (isLoading) return <div className="h-screen bg-background flex items-center justify-center font-black text-primary animate-pulse">LOADING SYSTEM...</div>;
 
   return (
     <div className="min-h-screen bg-background text-foreground p-8">
@@ -171,8 +173,8 @@ export default function AdminPage() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-4xl font-black italic uppercase tracking-tighter text-white">System <span className="text-secondary">Control</span></h1>
-            <p className="text-muted-foreground uppercase text-[10px] font-bold tracking-[0.4em]">Manage Gala Participants</p>
+            <h1 className="text-4xl font-black italic uppercase tracking-tighter text-white">Gala <span className="text-secondary">Control</span></h1>
+            <p className="text-muted-foreground uppercase text-[10px] font-bold tracking-[0.4em]">Super Admin Management Portal</p>
           </div>
         </div>
 
@@ -180,37 +182,37 @@ export default function AdminPage() {
           <div className="relative flex-1 md:min-w-[300px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
             <Input 
-              placeholder="Search participants..." 
+              placeholder="Search by name, ID or department..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-white/5 border-white/10 pl-10"
+              className="bg-white/5 border-white/10 pl-10 h-12"
             />
           </div>
           
           <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="w-[160px] bg-white/5 border-white/10 text-white font-bold uppercase text-[10px] tracking-widest">
+            <SelectTrigger className="w-[180px] bg-white/5 border-white/10 text-white font-bold uppercase text-[10px] tracking-widest h-12">
               <Filter className="w-3 h-3 mr-2" />
               <SelectValue placeholder="All Roles" />
             </SelectTrigger>
             <SelectContent className="bg-card border-white/10 text-white">
               <SelectItem value="all">All Roles</SelectItem>
-              <SelectItem value="VVIP">VVIP (Admin)</SelectItem>
-              <SelectItem value="VIP">VIP</SelectItem>
-              <SelectItem value="VIP1">VIP1</SelectItem>
-              <SelectItem value="Normal">Normal</SelectItem>
+              <SelectItem value="Super Admin">Super Admin</SelectItem>
+              <SelectItem value="VVIP">VVIP (Board)</SelectItem>
+              <SelectItem value="VIP">VIP (Director)</SelectItem>
+              <SelectItem value="VIP1">VIP1 (Staff)</SelectItem>
             </SelectContent>
           </Select>
 
           <ShadDialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if(!open) resetForm(); }}>
             <ShadDialogTrigger asChild>
               <Button className="bg-primary hover:bg-primary/90 glow-pink font-black uppercase italic tracking-widest gap-2 h-12 px-6">
-                <UserPlus className="w-4 h-4" /> Add Participant
+                <UserPlus className="w-4 h-4" /> Add Member
               </Button>
             </ShadDialogTrigger>
             <ShadDialogContent className="bg-card border-white/10 text-white sm:max-w-[500px]">
               <ShadDialogHeader>
                 <ShadDialogTitle className="text-2xl font-black italic uppercase text-primary">
-                  {editingEmployee ? 'Edit Participant' : 'Add New Participant'}
+                  {editingEmployee ? 'Update Member' : 'New Participant'}
                 </ShadDialogTitle>
               </ShadDialogHeader>
               <div className="grid gap-6 py-4">
@@ -222,6 +224,7 @@ export default function AdminPage() {
                       value={newEmp.id} 
                       onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} 
                       className="bg-white/5 border-white/10" 
+                      placeholder="e.g. 140383"
                     />
                   </div>
                   <div className="grid gap-2">
@@ -238,7 +241,7 @@ export default function AdminPage() {
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Department</Label>
                   <Select value={newEmp.department} onValueChange={(val) => setNewEmp({...newEmp, department: val})}>
                     <SelectTrigger className="bg-white/5 border-white/10 text-white">
-                      <SelectValue placeholder="Select Department" />
+                      <SelectValue placeholder="Assign Department" />
                     </SelectTrigger>
                     <SelectContent className="bg-card border-white/10 text-white">
                       {DEPARTMENTS.map(dept => (
@@ -250,7 +253,7 @@ export default function AdminPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Position/Title</Label>
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Title / Position</Label>
                     <Input 
                       value={newEmp.title} 
                       onChange={(e) => setNewEmp({...newEmp, title: e.target.value})} 
@@ -258,16 +261,16 @@ export default function AdminPage() {
                     />
                   </div>
                   <div className="grid gap-2">
-                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Gala Role</Label>
-                    <Select value={newEmp.role} onValueChange={(val) => setNewEmp({...newEmp, role: val})}>
+                    <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Ceremony Role</Label>
+                    <Select value={newEmp.role} onValueChange={(val: any) => setNewEmp({...newEmp, role: val})}>
                       <SelectTrigger className="bg-white/5 border-white/10 text-white">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="bg-card border-white/10 text-white">
-                        <SelectItem value="VVIP">VVIP (Super Admin)</SelectItem>
-                        <SelectItem value="VIP">VIP</SelectItem>
-                        <SelectItem value="VIP1">VIP1</SelectItem>
-                        <SelectItem value="Normal">Normal Participant</SelectItem>
+                        <SelectItem value="Super Admin">Super Admin</SelectItem>
+                        <SelectItem value="VVIP">VVIP (Board)</SelectItem>
+                        <SelectItem value="VIP">VIP (Director)</SelectItem>
+                        <SelectItem value="VIP1">VIP1 (Staff)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -275,7 +278,7 @@ export default function AdminPage() {
               </div>
               <ShadDialogFooter>
                 <Button onClick={handleSave} className="w-full bg-primary font-black uppercase italic tracking-widest h-14">
-                  Save Participant
+                  Save Changes
                 </Button>
               </ShadDialogFooter>
             </ShadDialogContent>
@@ -289,9 +292,9 @@ export default function AdminPage() {
             <TableHeader className="bg-white/5 border-b border-white/5">
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Participant</TableHead>
-                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Official ID</TableHead>
+                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">ID</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Department</TableHead>
-                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Gala Role</TableHead>
+                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Role</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -313,13 +316,13 @@ export default function AdminPage() {
                   <TableCell className="text-white/80 font-medium">{emp.department}</TableCell>
                   <TableCell>
                     <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${
-                      emp.role === 'VVIP' ? 'bg-secondary/20 text-secondary border border-secondary/30' :
-                      emp.role === 'VIP' ? 'bg-primary/20 text-primary border border-primary/30' :
-                      emp.role === 'VIP1' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
+                      emp.role === 'Super Admin' ? 'bg-secondary/20 text-secondary border border-secondary/30' :
+                      emp.role === 'VVIP' ? 'bg-primary/20 text-primary border border-primary/30' :
+                      emp.role === 'VIP' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
                       'bg-white/5 text-white/40'
                     }`}>
-                      {emp.role === 'VVIP' ? <Crown className="w-3 h-3" /> : <Users className="w-3 h-3" />}
-                      {emp.role || 'Normal'}
+                      {emp.role === 'Super Admin' ? <ShieldCheck className="w-3 h-3" /> : emp.role === 'VVIP' ? <Crown className="w-3 h-3" /> : <Users className="w-3 h-3" />}
+                      {emp.role}
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
@@ -337,7 +340,7 @@ export default function AdminPage() {
               {sortedAndFilteredEmployees.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="h-32 text-center text-muted-foreground uppercase font-bold tracking-widest opacity-50">
-                    No participants found...
+                    No matching participants found...
                   </TableCell>
                 </TableRow>
               )}
