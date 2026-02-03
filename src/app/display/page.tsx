@@ -93,7 +93,7 @@ export default function DisplayPage() {
   const { data: prizes } = useCollection<Prize>(prizesRef);
   const { data: winners } = useCollection(winnersQuery);
 
-  // Initialize GameState if it doesn't exist to prevent "System Initializing" stall
+  // Initialize GameState if it doesn't exist
   useEffect(() => {
     if (gameState === null && !isUserLoading) {
       setDocumentNonBlocking(gameStateRef, {
@@ -153,19 +153,18 @@ export default function DisplayPage() {
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
+    // IMMEDIATE: Set the winner id to end the spin on Display
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: selectedWinnerId, 
       lastUpdate: Date.now() 
     });
   }, [employees, currentPrizeTier, gameStateRef]);
 
+  // REDUCED LATENCY: React immediately when isSpinning becomes true
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
-      const pickTimer = setTimeout(() => {
-        handlePickWinner();
-      }, 300);
-
-      return () => clearTimeout(pickTimer);
+      // Pick winner instantly without delay
+      handlePickWinner();
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handlePickWinner]);
 

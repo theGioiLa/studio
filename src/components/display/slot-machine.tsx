@@ -27,10 +27,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const [isStopping, setIsStopping] = useState(false);
   const itemWidth = 280; // 260px width + 20px gap
   
-  // Optimized repeated count to reduce DOM nodes while maintaining infinite feel
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    const sets = 25; 
+    const sets = 30; // More sets for longer spins
     return Array(sets).fill(employees).flat();
   }, [employees]);
 
@@ -41,12 +40,13 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
     if (isSpinning && !winnerId && !isStopping) {
       setShowWinnerUI(false);
+      // START IMMEDIATELY: Accelerate faster
       controls.start({
         x: [0, -fullLoopWidth],
         transition: {
           x: {
-            duration: 1.2, // Slightly faster for excitement
-            ease: "linear",
+            duration: 0.8, // Faster rotation
+            ease: "easeIn",
             repeat: Infinity,
           }
         }
@@ -57,15 +57,15 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       
       const winnerIndex = employees.findIndex(e => e.id === winnerId);
       if (winnerIndex !== -1) {
-        // Precise landing calculation
-        const targetSetIndex = 12; 
+        // High-precision stopping point calculation
+        const targetSetIndex = 15; 
         const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth );
 
         controls.start({
           x: targetX,
           transition: {
-            duration: 5,
-            ease: [0.23, 1, 0.32, 1], // Suspensful deceleration
+            duration: 6, // Long suspenseful deceleration
+            ease: [0.23, 1, 0.32, 1], // The perfect casino easing
           }
         }).then(() => {
           setShowWinnerUI(true);
@@ -128,7 +128,6 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
                   className={cn("object-cover", isSpinning && !isStopping && "blur-[1px]")}
                   sizes="260px"
                   priority={idx < employees.length * 2}
-                  data-ai-hint="employee photo"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
                 
@@ -154,10 +153,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         })}
       </motion.div>
 
-      {/* Side Fade Gradients */}
-      <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none" />
-      <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none" />
+      {/* Side Fade Gradients - Hardware accelerated */}
+      <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
+      <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
     </div>
   );
 }
-

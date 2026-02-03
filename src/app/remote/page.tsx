@@ -49,12 +49,9 @@ function RemoteContent() {
   const totalAwardCapacity = useMemo(() => prizes?.reduce((acc, p) => acc + (p.quantity || 0), 0) || 0, [prizes]);
   const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
 
-  // Robust state synchronization.
+  // Robust state synchronization
   useEffect(() => {
-    // Controller is locked if any game activity is happening
     const isActuallyActive = gameState?.isSpinning || !!gameState?.currentWinnerId || gameState?.showResult;
-    
-    // Reset optimistic state if the backend says we're idle
     if (!isActuallyActive) {
       setIsOptimisticSpinning(false);
     } else {
@@ -81,7 +78,7 @@ function RemoteContent() {
   const handleSpin = () => {
     if (isSpinDisabled || !loggedInVip) return;
     
-    // Immediate feedback pattern
+    // SNAPPY FEEDBACK: Immediate state change
     setIsOptimisticSpinning(true);
     if (navigator.vibrate) navigator.vibrate(200);
   
