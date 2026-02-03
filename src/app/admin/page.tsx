@@ -269,16 +269,19 @@ export default function AdminPage() {
   const toggleRoleSelection = (role: string, roleEmps: Employee[]) => {
     const currentList = newPrize.eligibleEmployeeIds || [];
     const roleIds = roleEmps.map(e => e.id);
-    const areAllInCurrentList = roleIds.every(id => currentList.includes(id));
+    
+    // Logic: If some or none of the role members are selected, select all. 
+    // If all are already selected, deselect all.
+    const areAllSelected = roleIds.every(id => currentList.includes(id));
 
-    if (areAllInCurrentList) {
-      // If all are selected, deselect them
+    if (areAllSelected) {
+      // Deselect all members of this role
       setNewPrize({ 
         ...newPrize, 
         eligibleEmployeeIds: currentList.filter(id => !roleIds.includes(id)) 
       });
     } else {
-      // If some or none are selected, select all
+      // Select all members of this role (union)
       const newList = Array.from(new Set([...currentList, ...roleIds]));
       setNewPrize({ ...newPrize, eligibleEmployeeIds: newList });
     }
@@ -387,6 +390,7 @@ export default function AdminPage() {
               <Table>
                 <TableHeader className="bg-white/5 border-b border-white/5">
                   <TableRow className="hover:bg-transparent">
+                    <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14 w-12 text-center">#</TableHead>
                     <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14 min-w-[200px]">Participant</TableHead>
                     <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">ID</TableHead>
                     <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Department</TableHead>
@@ -395,8 +399,9 @@ export default function AdminPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedAndFilteredEmployees.map((emp) => (
+                  {sortedAndFilteredEmployees.map((emp, index) => (
                     <TableRow key={emp.id} className="border-white/5 hover:bg-white/5">
+                      <TableCell className="text-center font-bold text-white/40 text-xs">{index + 1}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-4 py-2">
                           <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-white/10 shrink-0">
