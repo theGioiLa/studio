@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { 
   useFirestore, 
   useDoc, 
@@ -20,14 +20,26 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw } from 'lucide-react';
+import { RefreshCcw, AlertTriangle } from 'lucide-react';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export default function DisplayPage() {
   const db = useFirestore();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
+  const [isResetting, setIsResetting] = useState(false);
 
   // Ensure user is signed in anonymously to allow writes
   useEffect(() => {
@@ -88,7 +100,12 @@ export default function DisplayPage() {
 
   // Handle Reset logic
   const handleReset = useCallback(() => {
-    if (!confirm('Are you sure you want to reset the leaderboard and all participant statuses?')) return;
+    if (!user) {
+      toast({ variant: "destructive", title: "Authentication Error", description: "You must be signed in to reset the session." });
+      return;
+    }
+
+    setIsResetting(true);
 
     // 1. Delete all winners
     winners?.forEach(winner => {
@@ -97,7 +114,9 @@ export default function DisplayPage() {
 
     // 2. Set all employees back to available
     employees?.forEach(employee => {
-      updateDocumentNonBlocking(doc(db, 'employees', employee.id), { status: 'available' });
+      if (employee.status !== 'available') {
+        updateDocumentNonBlocking(doc(db, 'employees', employee.id), { status: 'available' });
+      }
     });
 
     // 3. Reset game state
@@ -105,14 +124,17 @@ export default function DisplayPage() {
       isSpinning: false,
       triggerBy: '',
       currentWinnerId: '',
+      activeVip: '',
       lastUpdate: Date.now()
     });
 
+    setTimeout(() => setIsResetting(false), 1000);
+
     toast({
-      title: "Session Reset",
-      description: "The leaderboard has been cleared and participants are ready to win again.",
+      title: "Session Reset Successful",
+      description: "Leaderboard cleared and all participants are back in the pool.",
     });
-  }, [winners, employees, db, gameStateRef, toast]);
+  }, [winners, employees, db, gameStateRef, toast, user]);
 
   // Handle winner processing logic
   const handleProcessWinner = useCallback(async () => {
@@ -185,15 +207,37 @@ export default function DisplayPage() {
           </div>
         </div>
         <div className="flex items-center gap-8">
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={handleReset}
-            className="border-primary/20 hover:bg-primary/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
-          >
-            <RefreshCcw className="w-4 h-4 mr-2" />
-            Reset Session
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                disabled={isResetting || isUserLoading}
+                className="border-primary/20 hover:bg-primary/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
+              >
+                <RefreshCcw className={`w-4 h-4 mr-2 ${isResetting ? 'animate-spin' : ''}`} />
+                {isResetting ? 'Resetting...' : 'Reset Session'}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="bg-card border-primary/20">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-primary flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-secondary" />
+                  Confirm Hard Reset
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-muted-foreground">
+                  This action will permanently delete all records from the Hall of Fame and reset all participant statuses to "Available". This cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="bg-transparent border-white/10 hover:bg-white/5">Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleReset} className="bg-primary hover:bg-primary/90">
+                  Yes, Reset Everything
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
           <div className="text-right">
             <div className="text-sm text-muted-foreground uppercase tracking-widest">VIP Remote Status</div>
             <div className="flex items-center gap-2 justify-end">
