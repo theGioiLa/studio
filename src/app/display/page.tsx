@@ -103,7 +103,6 @@ export default function DisplayPage() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, employees]);
 
-  // Cleanup orphaned spinning states on load to prevent auto-spin
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -117,12 +116,10 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
-  // Seed data from employees.js
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || isLoadingEmployees) return;
       
-      // Perform upsert for each employee
       rawEmployees.forEach((emp) => {
         const docId = (emp.id || emp.name.toLowerCase().replace(/[^a-z0-9]/g, '')).toString();
         const existing = employees?.find(e => e.id === docId);
@@ -155,7 +152,6 @@ export default function DisplayPage() {
     checkAndSeed();
   }, [user, employees, isLoadingEmployees, db, gameStateRef, gameState]);
 
-  // Lock participants when spin starts
   useEffect(() => {
     if (gameState?.isSpinning && spinParticipants.length === 0 && employees) {
       const available = employees.filter(e => e.status === 'available');
@@ -298,37 +294,37 @@ export default function DisplayPage() {
     isProcessingRef.current = false;
   };
 
-  if (!gameState) return <div className="min-h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing Gala System...</div>;
+  if (!gameState) return <div className="h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-widest">Initializing Gala System...</div>;
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col overflow-hidden">
+    <div className="h-screen bg-background text-foreground flex flex-col overflow-hidden">
       <Toaster />
       
-      <header className="p-8 flex justify-between items-center border-b border-white/5 bg-black/40 backdrop-blur-xl z-30">
-        <div className="flex items-center gap-6">
-          <div className="w-16 h-16 relative animate-float">
-            <div className="absolute inset-0 bg-primary rounded-full blur-xl opacity-40" />
-            <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary bg-black text-2xl">M</div>
+      <header className="px-8 py-4 flex justify-between items-center border-b border-white/5 bg-black/40 backdrop-blur-xl z-30 shrink-0">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 relative animate-float">
+            <div className="absolute inset-0 bg-primary rounded-full blur-lg opacity-40" />
+            <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary bg-black text-xl">M</div>
           </div>
           <div>
-            <h1 className="text-4xl font-black tracking-tighter text-white uppercase italic">Year-End Review & Awards</h1>
-            <p className="text-secondary font-bold tracking-[0.4em] uppercase text-xs">MytelPay - PAY IT YOUR WAY</p>
+            <h1 className="text-2xl font-black tracking-tighter text-white uppercase italic leading-none">Year-End Review & Awards</h1>
+            <p className="text-secondary font-bold tracking-[0.4em] uppercase text-[10px] mt-1">MytelPay - PAY IT YOUR WAY</p>
           </div>
         </div>
         <div className="flex items-center gap-4">
-          <div className="px-6 h-12 flex flex-col justify-center items-center border-x border-white/5">
-             <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-black">Awards Given</div>
-             <div className="text-xl font-black text-white">{totalWinnersCount} / {GLOBAL_WINNER_LIMIT}</div>
+          <div className="px-4 h-10 flex flex-col justify-center items-center border-x border-white/5">
+             <div className="text-[8px] text-muted-foreground uppercase tracking-widest font-black">Awards Given</div>
+             <div className="text-lg font-black text-white">{totalWinnersCount} / {GLOBAL_WINNER_LIMIT}</div>
           </div>
 
           <Link href="/">
             <Button 
               variant="ghost" 
               size="sm"
-              className="text-white/60 hover:text-white hover:bg-white/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
+              className="text-white/60 hover:text-white hover:bg-white/10 text-[10px] font-bold uppercase tracking-widest h-10 px-4"
             >
-              <Home className="w-4 h-4 mr-2" />
-              Switch Role
+              <Home className="w-3 h-3 mr-2" />
+              Switch
             </Button>
           </Link>
 
@@ -338,10 +334,10 @@ export default function DisplayPage() {
                 variant="outline" 
                 size="sm" 
                 disabled={isResetting || isUserLoading}
-                className="border-primary/20 hover:bg-primary/10 text-xs font-bold uppercase tracking-widest h-12 px-6"
+                className="border-primary/20 hover:bg-primary/10 text-[10px] font-bold uppercase tracking-widest h-10 px-4"
               >
-                <RefreshCcw className={`w-4 h-4 mr-2 ${isResetting ? 'animate-spin' : ''}`} />
-                Reset & Sync
+                <RefreshCcw className={`w-3 h-3 mr-2 ${isResetting ? 'animate-spin' : ''}`} />
+                Reset
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent className="bg-card border-primary/20">
@@ -351,7 +347,7 @@ export default function DisplayPage() {
                   Confirm Reset
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-muted-foreground">
-                  This will clear winner history and re-sync employee data from the official list. Are you sure?
+                  This will clear winner history and re-sync employee data. Are you sure?
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -363,21 +359,21 @@ export default function DisplayPage() {
             </AlertDialogContent>
           </AlertDialog>
 
-          <div className="text-right ml-4">
-            <div className="text-sm text-muted-foreground uppercase tracking-widest">Active Controller</div>
+          <div className="text-right ml-2">
+            <div className="text-[8px] text-muted-foreground uppercase tracking-widest">Active VIP</div>
             <div className="flex items-center gap-2 justify-end">
-               <div className={`w-3 h-3 rounded-full ${gameState.activeVip ? 'bg-green-500 shadow-[0_0_10px_green]' : 'bg-gray-700'}`} />
-               <span className="font-bold text-white">{gameState.activeVip || 'Awaiting VIP...'}</span>
+               <div className={`w-2 h-2 rounded-full ${gameState.activeVip ? 'bg-green-500 shadow-[0_0_8px_green]' : 'bg-gray-700'}`} />
+               <span className="font-bold text-white text-xs">{gameState.activeVip || 'Awaiting...'}</span>
             </div>
           </div>
         </div>
       </header>
 
       <main className="flex-1 flex overflow-hidden">
-        <section className="flex-1 relative flex flex-col justify-center items-center">
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/10 to-transparent pointer-events-none" />
+        <section className="flex-1 relative flex flex-col justify-center items-center overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent pointer-events-none" />
           
-          <div className="w-full max-w-6xl">
+          <div className="w-full max-w-6xl px-4">
             <SlotMachine 
               employees={carouselEmployees} 
               isSpinning={gameState.isSpinning} 
@@ -386,40 +382,42 @@ export default function DisplayPage() {
             />
           </div>
 
-          <div className="mt-12 text-center z-10">
+          <div className="mt-8 text-center z-10 shrink-0">
              {isGalaComplete ? (
-                <div className="flex flex-col items-center gap-4">
-                  <div className="text-5xl font-black italic uppercase tracking-tighter text-gold animate-pulse flex items-center gap-4">
-                    <CheckCircle2 className="w-12 h-12 text-secondary" />
+                <div className="flex flex-col items-center gap-2">
+                  <div className="text-4xl font-black italic uppercase tracking-tighter text-gold animate-pulse flex items-center gap-3">
+                    <CheckCircle2 className="w-8 h-8 text-secondary" />
                     Gala Complete
                   </div>
-                  <p className="text-muted-foreground uppercase tracking-[0.4em] text-sm">All {GLOBAL_WINNER_LIMIT} awards have been presented</p>
+                  <p className="text-muted-foreground uppercase tracking-[0.4em] text-[10px]">All {GLOBAL_WINNER_LIMIT} awards have been presented</p>
                 </div>
              ) : gameState.isSpinning ? (
-               <div className="flex flex-col items-center gap-4">
-                 <div className="text-5xl font-black italic uppercase tracking-tighter text-secondary animate-bounce text-gold">Spinning...</div>
-                 <div className="px-8 py-3 bg-primary/20 border-2 border-primary text-white rounded-full font-bold uppercase text-sm tracking-widest glow-pink">
+               <div className="flex flex-col items-center gap-3">
+                 <div className="text-4xl font-black italic uppercase tracking-tighter text-gold animate-bounce">Spinning...</div>
+                 <div className="px-6 py-2 bg-primary/20 border-2 border-primary text-white rounded-full font-bold uppercase text-[10px] tracking-widest glow-pink">
                    Triggered by: {gameState.triggerBy || 'Admin'}
                  </div>
                </div>
              ) : (
-               <div className="text-2xl font-bold text-white/30 uppercase tracking-[0.6em] italic">Press Spin on the Remote</div>
+               <div className="text-xl font-bold text-white/20 uppercase tracking-[0.6em] italic">Press Spin on the Remote</div>
              )}
           </div>
         </section>
 
-        <aside className="w-[420px] border-l border-white/5 bg-black/60 backdrop-blur-3xl overflow-y-auto">
-          <div className="p-10">
-            <h2 className="text-3xl font-black mb-10 flex items-center gap-4 italic uppercase">
-              <Trophy className="w-8 h-8 text-secondary" />
+        <aside className="w-[380px] border-l border-white/5 bg-black/60 backdrop-blur-3xl flex flex-col">
+          <div className="p-6 border-b border-white/5 bg-black/40">
+            <h2 className="text-xl font-black flex items-center gap-3 italic uppercase">
+              <Trophy className="w-6 h-6 text-secondary" />
               <span className="text-gold">Hall of Fame</span>
             </h2>
+          </div>
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
             <SidebarWinners winners={winners || []} />
           </div>
         </aside>
       </main>
 
-      <footer className="h-20 bg-primary border-t-4 border-secondary/50 flex items-center px-10 text-white font-black text-sm tracking-[0.2em] uppercase">
+      <footer className="h-12 bg-primary border-t-2 border-secondary/50 flex items-center px-10 text-white font-black text-[10px] tracking-[0.2em] uppercase shrink-0">
         <div className="flex-1 overflow-hidden whitespace-nowrap">
           <div className="inline-block animate-marquee">
             TOGETHER! • SLAY BAR & GRILL • NO.1, MOE KAUNG RD, YANKIN TOWNSHIP, YANGON • FEBRUARY 04, 2026 • CELEBRATING SUCCESS • MYTELPAY GALA NIGHT • 
@@ -435,24 +433,24 @@ export default function DisplayPage() {
           </DialogHeader>
           <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-secondary/10 pointer-events-none" />
           
-          <div className="relative p-12 flex flex-col items-center text-center">
+          <div className="relative p-10 flex flex-col items-center text-center">
             <div className="absolute top-6 right-6 z-50">
                <Button variant="ghost" size="icon" onClick={closeWinnerDialog} className="text-white/40 hover:text-white rounded-full">
-                 <X className="w-8 h-8" />
+                 <X className="w-6 h-6" />
                </Button>
             </div>
 
-            <div className="mb-6 flex flex-col items-center">
-               <Trophy className="w-20 h-20 text-secondary mb-4 drop-shadow-[0_0_20px_rgba(255,215,0,0.6)] animate-bounce" />
-               <h2 className="text-5xl font-black italic uppercase tracking-tighter text-white mb-2">
+            <div className="mb-4 flex flex-col items-center">
+               <Trophy className="w-16 h-16 text-secondary mb-2 drop-shadow-[0_0_20px_rgba(255,215,0,0.6)] animate-bounce" />
+               <h2 className="text-4xl font-black italic uppercase tracking-tighter text-white mb-1">
                  CONGRATULATIONS!
                </h2>
-               <div className="text-secondary font-black tracking-[0.4em] uppercase text-sm">Winner {totalWinnersCount} of {GLOBAL_WINNER_LIMIT}</div>
+               <div className="text-secondary font-black tracking-[0.4em] uppercase text-[10px]">Winner {totalWinnersCount} of {GLOBAL_WINNER_LIMIT}</div>
             </div>
 
             {winningEmployee && (
               <div className="flex flex-col items-center">
-                <div className="relative w-64 h-64 rounded-[3rem] overflow-hidden border-8 border-primary/50 mb-8 shadow-2xl scale-110">
+                <div className="relative w-56 h-56 rounded-[2.5rem] overflow-hidden border-8 border-primary/50 mb-6 shadow-2xl scale-110">
                   <Image 
                     src={winningEmployee.imageUrl} 
                     alt={winningEmployee.name} 
@@ -461,22 +459,22 @@ export default function DisplayPage() {
                   />
                 </div>
                 
-                <h2 className="text-5xl font-black text-gold uppercase italic tracking-tight mb-2">
+                <h2 className="text-4xl font-black text-gold uppercase italic tracking-tight mb-1">
                   {winningEmployee.name}
                 </h2>
-                <p className="text-xl text-white font-bold uppercase tracking-widest opacity-80 mb-1">
+                <p className="text-lg text-white font-bold uppercase tracking-widest opacity-80">
                   {winningEmployee.title}
                 </p>
-                <p className="text-sm text-primary font-black uppercase tracking-[0.3em]">
+                <p className="text-[10px] text-primary font-black uppercase tracking-[0.3em] mt-1">
                   {winningEmployee.department} Department
                 </p>
               </div>
             )}
 
-            <div className="mt-12 w-full">
+            <div className="mt-10 w-full">
               <Button 
                 onClick={closeWinnerDialog}
-                className="w-full h-20 text-2xl font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest rounded-2xl"
+                className="w-full h-16 text-xl font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest rounded-2xl"
               >
                 Close & Continue
               </Button>
@@ -493,6 +491,19 @@ export default function DisplayPage() {
         @keyframes marquee {
           0% { transform: translateX(100%); }
           100% { transform: translateX(-100%); }
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: rgba(255, 255, 255, 0.05);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: rgba(237, 0, 140, 0.3);
+          border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: rgba(237, 0, 140, 0.5);
         }
       `}</style>
     </div>
