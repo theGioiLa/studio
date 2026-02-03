@@ -49,12 +49,16 @@ function RemoteContent() {
   const totalAwardCapacity = useMemo(() => prizes?.reduce((acc, p) => acc + (p.quantity || 0), 0) || 0, [prizes]);
   const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
 
-  // Sync state with actual Firestore. Lock SPIN if spinning, winner picked, or result showing.
+  // Robust state synchronization.
   useEffect(() => {
-    if (gameState?.isSpinning || !!gameState?.currentWinnerId || gameState?.showResult) {
-      setIsOptimisticSpinning(true);
-    } else {
+    // Controller is locked if any game activity is happening
+    const isActuallyActive = gameState?.isSpinning || !!gameState?.currentWinnerId || gameState?.showResult;
+    
+    // Reset optimistic state if the backend says we're idle
+    if (!isActuallyActive) {
       setIsOptimisticSpinning(false);
+    } else {
+      setIsOptimisticSpinning(true);
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, gameState?.showResult]);
 
@@ -91,7 +95,6 @@ function RemoteContent() {
   };
 
   const handleInputFocus = () => {
-    // Thêm độ trễ ngắn để đảm bảo bàn phím đã bắt đầu xuất hiện và viewport đã thay đổi
     setTimeout(() => {
       inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 300);
@@ -165,7 +168,7 @@ function RemoteContent() {
               </div>
               <div className="space-y-4 w-full flex flex-col items-center">
                 <div className="text-primary text-5xl font-black italic uppercase animate-pulse drop-shadow-[0_0_20px_rgba(237,0,140,0.6)] text-center">
-                  {gameState?.showResult ? 'Winner Found!' : 'Spinning...'}
+                  {gameState?.showResult ? 'Winner Found!' : (gameState?.currentWinnerId ? 'Calculating...' : 'Spinning...')}
                 </div>
                 <div className="px-8 py-2 bg-white/5 rounded-full inline-block">
                   <p className="text-[10px] text-muted-foreground uppercase font-black tracking-[0.5em] text-center">Controller Locked</p>

@@ -93,6 +93,20 @@ export default function DisplayPage() {
   const { data: prizes } = useCollection<Prize>(prizesRef);
   const { data: winners } = useCollection(winnersQuery);
 
+  // Initialize GameState if it doesn't exist to prevent "System Initializing" stall
+  useEffect(() => {
+    if (gameState === null && !isUserLoading) {
+      setDocumentNonBlocking(gameStateRef, {
+        isSpinning: false,
+        showResult: false,
+        triggerBy: '',
+        currentWinnerId: '',
+        mode: 'live',
+        lastUpdate: Date.now()
+      }, { merge: true });
+    }
+  }, [gameState, isUserLoading, gameStateRef]);
+
   const totalWinnersCount = winners?.length || 0;
   const totalParticipantsCount = employees?.length || 0;
   const availableEmployees = useMemo(() => employees?.filter(e => e.status === 'available') || [], [employees]);
@@ -122,7 +136,7 @@ export default function DisplayPage() {
 
     const availablePool = employees.filter(e => e.status === 'available');
     if (availablePool.length === 0) {
-      updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+      updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
       processingLockRef.current = false;
       return;
     }
@@ -185,8 +199,6 @@ export default function DisplayPage() {
     const winnerData = employees?.find(e => e.id === winnerId);
 
     if (winnerId && winnerData) {
-      // PRE-SAVE the winner document for immediate UI update in leaderboard
-      // Ensure no 'undefined' values are passed to Firestore
       const winnerHistoryRef = doc(collection(db, 'winners'));
       setDocumentNonBlocking(winnerHistoryRef, {
         id: winnerHistoryRef.id,
@@ -224,6 +236,7 @@ export default function DisplayPage() {
       winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
       const employeesSnap = await getDocs(collection(db, 'employees'));
       employeesSnap.forEach(e => updateDocumentNonBlocking(doc(db, 'employees', e.id), { status: 'available' }));
+      
       updateDocumentNonBlocking(gameStateRef, { 
         isSpinning: false, 
         showResult: false, 
@@ -231,6 +244,7 @@ export default function DisplayPage() {
         currentWinnerId: '', 
         lastUpdate: Date.now() 
       });
+      
       setShowWinnerDialog(false);
       processingLockRef.current = false;
       winnerDialogTriggeredRef.current = null;
@@ -247,7 +261,7 @@ export default function DisplayPage() {
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [employees, gameState?.currentWinnerId]);
 
-  if (!gameState) return <div className="h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-[0.5em]">System Initializing...</div>;
+  if (gameState === undefined) return <div className="h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-[0.5em]">System Initializing...</div>;
 
   return (
     <div className="h-screen bg-background text-foreground flex flex-col overflow-hidden">
@@ -306,8 +320,8 @@ export default function DisplayPage() {
           <div className="w-full max-w-6xl px-4 relative z-10">
             <SlotMachine 
               employees={employees || []} 
-              isSpinning={gameState.isSpinning} 
-              winnerId={gameState.currentWinnerId} 
+              isSpinning={gameState?.isSpinning || false} 
+              winnerId={gameState?.currentWinnerId || ''} 
               onFinish={handleSpinFinish} 
             />
           </div>
@@ -320,9 +334,9 @@ export default function DisplayPage() {
                 <div className="flex flex-col items-center gap-2">
                   <div className={cn(
                     "text-xl font-bold uppercase tracking-[0.6em] italic transition-all duration-500",
-                    gameState.isSpinning ? "text-primary animate-bounce" : "text-white/20 animate-pulse"
+                    gameState?.isSpinning ? "text-primary animate-bounce" : "text-white/20 animate-pulse"
                   )}>
-                    {gameState.isSpinning ? "Spinning for Glory" : "Waiting for VIP Signal"}
+                    {gameState?.isSpinning ? "Spinning for Glory" : "Waiting for VIP Signal"}
                   </div>
                   {currentPrizeTier && (
                     <div className="px-8 py-2 bg-secondary/10 border-2 border-secondary/30 text-secondary rounded-full font-black uppercase text-xs tracking-widest glow-gold">
