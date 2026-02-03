@@ -73,7 +73,7 @@ export default function DisplayPage() {
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [countdown, setCountdown] = useState(0);
   
-  // Guard references to prevent double processing and double dialogs
+  // Guard references to prevent race conditions and multiple triggers
   const processingLockRef = useRef(false);
   const selectionTimerRef = useRef<NodeJS.Timeout | null>(null);
   const winnerDialogTriggeredRef = useRef<string | null>(null);
@@ -125,7 +125,7 @@ export default function DisplayPage() {
     }
   }, [employees]);
 
-  // Handle countdown logic
+  // Handle countdown logic for winner reveal
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (showWinnerDialog && countdown > 0) {
@@ -136,7 +136,7 @@ export default function DisplayPage() {
     return () => clearInterval(timer);
   }, [showWinnerDialog, countdown]);
 
-  // Handle stale state
+  // Cleanup stale spinning state on initial load
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -146,7 +146,7 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
-  // Seed data
+  // Seed initial data if missing
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || isLoadingEmployees) return;
@@ -226,10 +226,7 @@ export default function DisplayPage() {
     
     processingLockRef.current = true;
     
-    // Logic selection: 
-    // 1. Get all available employees
-    // 2. Check whitelist for current prize tier
-    // 3. Filter available employees by whitelist if whitelist is not empty
+    // Select from available pool based on current prize whitelist
     const availablePool = employeesRefInternal.current.filter(e => e.status === 'available');
     if (availablePool.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
@@ -244,7 +241,7 @@ export default function DisplayPage() {
       eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
     }
 
-    // Fallback: if whitelist has no available people, use all available people
+    // Fallback if whitelist is exhausted
     if (eligiblePool.length === 0) {
       eligiblePool = availablePool;
     }
@@ -252,7 +249,7 @@ export default function DisplayPage() {
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
-    // COMMIT: stop spinning and set winner
+    // Halt spinning and assign winner
     updateDocumentNonBlocking(gameStateRef, { 
       isSpinning: false, 
       currentWinnerId: selectedWinnerId, 
@@ -260,14 +257,14 @@ export default function DisplayPage() {
     });
   }, [gameState?.isSpinning, gameState?.currentWinnerId, totalWinnersCount, totalAwardCapacity, currentPrizeTier, gameStateRef]);
 
-  // Spin timer: starts when isSpinning becomes true and currentWinnerId is empty
+  // Spin timer logic
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       if (!selectionTimerRef.current) {
         selectionTimerRef.current = setTimeout(() => {
           handleProcessWinner();
           selectionTimerRef.current = null;
-        }, 4000); // Wait 4 seconds for drama, total max spin ~8s
+        }, 4000); // 4s spin for drama
       }
     } else {
       if (selectionTimerRef.current) {
@@ -290,13 +287,13 @@ export default function DisplayPage() {
   }, [gameState?.currentWinnerId, gameStateRef]);
 
   const closeWinnerDialog = () => {
-    if (countdown > 0) return;
+    if (countdown > 0) return; // Prevent early closure
     
     const winnerId = gameState?.currentWinnerId;
     const winnerData = employees?.find(e => e.id === winnerId);
 
     if (winnerId && winnerData) {
-      // COMMIT to Hall of Fame
+      // Commit winner to official history
       const winnerHistoryRef = doc(collection(db, 'winners'));
       setDocumentNonBlocking(winnerHistoryRef, {
         id: winnerHistoryRef.id,
@@ -430,7 +427,7 @@ export default function DisplayPage() {
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
             <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
-            <DialogDescription className="text-white/60 text-center font-bold">A new winner has been selected from the awards pool.</DialogDescription>
+            <DialogDescription className="text-white/60 text-center font-bold">The lucky winner of the current prize tier has been selected.</DialogDescription>
           </DialogHeader>
           <div className="relative p-10 flex flex-col items-center text-center">
             <div className="mb-4 flex flex-col items-center">
