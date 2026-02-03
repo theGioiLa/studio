@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -35,7 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, UserPlus, Trash2, Edit2, Users, ShieldCheck, Filter, Search, Crown, Lock, Key, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { ArrowLeft, UserPlus, Trash2, Edit2, Users, ShieldCheck, Search, Crown, Lock, Key, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
 import { motion } from 'framer-motion';
@@ -170,7 +169,7 @@ export default function AdminPage() {
       chibiImageUrl: newEmp.chibiImageUrl || `https://picsum.photos/seed/${docId}-chibi/400/500`,
       status: newEmp.status || 'available',
       role: newEmp.role || 'VIP',
-      aiRole: newEmp.aiRole || 'AI Explorer'
+      aiRole: newEmp.aiRole || 'Gala Hero'
     };
 
     setDocumentNonBlocking(doc(db, 'employees', docId), data, { merge: true });
@@ -410,7 +409,7 @@ export default function AdminPage() {
               <TableRow className="hover:bg-transparent">
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Participant</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">ID</TableHead>
-                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Persona</TableHead>
+                <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Department</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14">Role</TableHead>
                 <TableHead className="text-[10px] uppercase font-black tracking-widest text-muted-foreground h-14 text-right">Actions</TableHead>
               </TableRow>
@@ -436,8 +435,8 @@ export default function AdminPage() {
                   </TableCell>
                   <TableCell className="font-mono text-white/60 text-xs">#{emp.id}</TableCell>
                   <TableCell>
-                    <div className="text-secondary font-black italic text-xs uppercase tracking-wider">
-                      {emp.aiRole || 'No Persona'}
+                    <div className="text-white/60 text-[10px] font-bold uppercase tracking-widest">
+                      {emp.department}
                     </div>
                   </TableCell>
                   <TableCell>
