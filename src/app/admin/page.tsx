@@ -1,14 +1,13 @@
-
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { 
   useFirestore, 
   useCollection, 
   useMemoFirebase,
   setDocumentNonBlocking,
-  updateDocumentNonBlocking,
   deleteDocumentNonBlocking
 } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -22,14 +21,6 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table';
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogTrigger,
-  DialogFooter
-} from '@/firebase'; // Using shared dialog logic
 import { 
   Dialog as ShadDialog,
   DialogContent as ShadDialogContent,
@@ -63,7 +54,6 @@ export default function AdminPage() {
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   
-  // New employee state
   const [newEmp, setNewEmp] = useState<Partial<Employee>>({
     id: '',
     name: '',
