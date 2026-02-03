@@ -73,9 +73,7 @@ export default function DisplayPage() {
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [countdown, setCountdown] = useState(0);
   
-  // Guard references to prevent race conditions and multiple triggers
   const processingLockRef = useRef(false);
-  const selectionTimerRef = useRef<NodeJS.Timeout | null>(null);
   const winnerDialogTriggeredRef = useRef<string | null>(null);
   const hasResetStaleState = useRef(false);
   const employeesRefInternal = useRef<Employee[]>([]);
@@ -125,7 +123,6 @@ export default function DisplayPage() {
     }
   }, [employees]);
 
-  // Handle countdown logic for winner reveal
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (showWinnerDialog && countdown > 0) {
@@ -136,7 +133,6 @@ export default function DisplayPage() {
     return () => clearInterval(timer);
   }, [showWinnerDialog, countdown]);
 
-  // Cleanup stale spinning state on initial load
   useEffect(() => {
     if (gameState && !hasResetStaleState.current && user) {
       hasResetStaleState.current = true;
@@ -146,7 +142,6 @@ export default function DisplayPage() {
     }
   }, [gameState, user, gameStateRef]);
 
-  // Seed initial data if missing
   useEffect(() => {
     async function checkAndSeed() {
       if (!user || isLoadingEmployees) return;
@@ -218,15 +213,12 @@ export default function DisplayPage() {
   }, [db, gameStateRef, toast, user]);
 
   const handleProcessWinner = useCallback(async () => {
-    if (processingLockRef.current) return;
-    if (!gameState?.isSpinning || gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
-      if (gameState?.isSpinning) updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
+    if (processingLockRef.current || !gameState?.isSpinning || gameState?.currentWinnerId || totalWinnersCount >= totalAwardCapacity) {
       return;
     }
     
     processingLockRef.current = true;
     
-    // Select from available pool based on current prize whitelist
     const availablePool = employeesRefInternal.current.filter(e => e.status === 'available');
     if (availablePool.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false });
@@ -241,7 +233,6 @@ export default function DisplayPage() {
       eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
     }
 
-    // Fallback if whitelist is exhausted
     if (eligiblePool.length === 0) {
       eligiblePool = availablePool;
     }
@@ -249,7 +240,6 @@ export default function DisplayPage() {
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
-    // Halt spinning and assign winner
     updateDocumentNonBlocking(gameStateRef, { 
       isSpinning: false, 
       currentWinnerId: selectedWinnerId, 
@@ -257,24 +247,12 @@ export default function DisplayPage() {
     });
   }, [gameState?.isSpinning, gameState?.currentWinnerId, totalWinnersCount, totalAwardCapacity, currentPrizeTier, gameStateRef]);
 
-  // Spin timer logic
   useEffect(() => {
+    let timer: NodeJS.Timeout;
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
-      if (!selectionTimerRef.current) {
-        selectionTimerRef.current = setTimeout(() => {
-          handleProcessWinner();
-          selectionTimerRef.current = null;
-        }, 4000); // 4s spin for drama
-      }
-    } else {
-      if (selectionTimerRef.current) {
-        clearTimeout(selectionTimerRef.current);
-        selectionTimerRef.current = null;
-      }
+      timer = setTimeout(handleProcessWinner, 4000);
     }
-    return () => {
-      if (selectionTimerRef.current) clearTimeout(selectionTimerRef.current);
-    };
+    return () => clearTimeout(timer);
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handleProcessWinner]);
 
   const handleSpinFinish = useCallback(() => {
@@ -287,13 +265,12 @@ export default function DisplayPage() {
   }, [gameState?.currentWinnerId, gameStateRef]);
 
   const closeWinnerDialog = () => {
-    if (countdown > 0) return; // Prevent early closure
+    if (countdown > 0) return;
     
     const winnerId = gameState?.currentWinnerId;
     const winnerData = employees?.find(e => e.id === winnerId);
 
     if (winnerId && winnerData) {
-      // Commit winner to official history
       const winnerHistoryRef = doc(collection(db, 'winners'));
       setDocumentNonBlocking(winnerHistoryRef, {
         id: winnerHistoryRef.id,
@@ -424,7 +401,7 @@ export default function DisplayPage() {
       </footer>
 
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button]:hidden">
+        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] max-w-2xl p-0 overflow-hidden border-4 rounded-[3rem] [&_button.absolute]:hidden">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
             <DialogTitle className="text-3xl font-black italic uppercase text-white text-center">Gala Winner Revealed!</DialogTitle>
             <DialogDescription className="text-white/60 text-center font-bold">The lucky winner of the current prize tier has been selected.</DialogDescription>

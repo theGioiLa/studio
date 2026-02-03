@@ -21,6 +21,7 @@ interface SlotMachineProps {
 
 export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotMachineProps) {
   const [scrollX, setScrollX] = useState(0);
+  const [showWinnerUI, setShowWinnerUI] = useState(false);
   const scrollRef = useRef(0);
   const animationFrameRef = useRef<number | null>(null);
   const finishedForIdRef = useRef<string | null>(null);
@@ -32,9 +33,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   // Create a stable list for the carousel
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    // Repeat enough to ensure a smooth loop without thousands of nodes
-    // For a width of 1200px, 10-15 items is usually enough for a visual loop
-    const repeats = Math.max(5, Math.ceil(5000 / (employees.length * itemWidth)));
+    const repeats = 20; // Enough to loop
     return Array(repeats).fill(employees).flat();
   }, [employees]);
   
@@ -43,6 +42,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       randomOffsetRef.current = (Math.random() - 0.5) * 80;
       finishedForIdRef.current = null;
       targetXRef.current = null;
+      setShowWinnerUI(false); // Hide label immediately when spinning starts
     }
   }, [isSpinning]);
 
@@ -54,7 +54,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       if (isSpinning) {
         // Rapid constant spin
         scrollRef.current -= 80; 
-        if (scrollRef.current < -(totalSetWidth * 2)) {
+        if (scrollRef.current < -(totalSetWidth * 5)) {
           scrollRef.current += totalSetWidth;
         }
         setScrollX(scrollRef.current);
@@ -64,13 +64,11 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         if (winnerIndex !== -1) {
           if (targetXRef.current === null) {
             const currentPosIndex = Math.abs(scrollRef.current) / itemWidth;
-            // Target a set that is safely ahead
             const targetSet = Math.ceil(currentPosIndex / employees.length) + 1;
             targetXRef.current = -( (targetSet * employees.length + winnerIndex) * itemWidth + (itemWidth / 2) + randomOffsetRef.current );
           }
 
           const diff = targetXRef.current! - scrollRef.current;
-          // Smooth easing with a decay factor
           if (Math.abs(diff) > 0.5) {
             scrollRef.current += diff * 0.08; 
             setScrollX(scrollRef.current);
@@ -78,9 +76,10 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
           } else {
             scrollRef.current = targetXRef.current!;
             setScrollX(scrollRef.current);
-            if (onFinish && finishedForIdRef.current !== winnerId) {
+            if (finishedForIdRef.current !== winnerId) {
               finishedForIdRef.current = winnerId;
-              onFinish();
+              setShowWinnerUI(true); // ONLY show label when animation stops
+              if (onFinish) onFinish();
             }
           }
         }
@@ -91,7 +90,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
     return () => {
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
-  }, [isSpinning, winnerId, employees, onFinish]);
+  }, [isSpinning, winnerId, employees, onFinish, itemWidth]);
 
   return (
     <div className="relative w-full h-[480px] overflow-hidden flex items-center bg-black/20 rounded-[3rem] border border-white/5">
@@ -106,9 +105,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         
         <div className="absolute top-0 left-1/2 -translate-x-1/2 pt-2">
           <svg width="50" height="40" viewBox="0 0 40 30" fill="none" className="drop-shadow-[0_0_15px_rgba(247,148,29,0.8)] animate-bounce">
-            <path d="M20 30L0 0H40L20 30Z" fill="url(#paint0_linear)" />
+            <path d="M20 30L0 0H40L20 30Z" fill="url(#paint0_linear_slot)" />
             <defs>
-              <linearGradient id="paint0_linear" x1="20" y1="0" x2="20" y2="30" gradientUnits="userSpaceOnUse">
+              <linearGradient id="paint0_linear_slot" x1="20" y1="0" x2="20" y2="30" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#FFEAA1" />
                 <stop offset="0.5" stopColor="#F7941D" />
                 <stop offset="1" stopColor="#B87333" />
@@ -119,9 +118,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
 
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 pb-2">
           <svg width="50" height="40" viewBox="0 0 40 30" fill="none" className="drop-shadow-[0_0_15px_rgba(247,148,29,0.8)] animate-bounce" style={{ transform: 'rotate(180deg)' }}>
-            <path d="M20 30L0 0H40L20 30Z" fill="url(#paint1_linear)" />
+            <path d="M20 30L0 0H40L20 30Z" fill="url(#paint1_linear_slot)" />
             <defs>
-              <linearGradient id="paint1_linear" x1="20" y1="0" x2="20" y2="30" gradientUnits="userSpaceOnUse">
+              <linearGradient id="paint1_linear_slot" x1="20" y1="0" x2="20" y2="30" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#FFEAA1" />
                 <stop offset="0.5" stopColor="#F7941D" />
                 <stop offset="1" stopColor="#B87333" />
@@ -140,7 +139,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
             key={`${emp.id}-${idx}`}
             className={cn(
               "w-[260px] h-[360px] mx-[10px] bg-card rounded-[2.5rem] overflow-hidden border-2 border-white/5 relative shrink-0 transition-all duration-300",
-              emp.id === winnerId && !isSpinning && "border-secondary glow-gold scale-110 z-30 shadow-[0_0_80px_rgba(247,148,29,0.4)]"
+              showWinnerUI && emp.id === winnerId && "border-secondary glow-gold scale-110 z-30 shadow-[0_0_80px_rgba(247,148,29,0.4)]"
             )}
           >
             <div className="relative w-full h-full">
@@ -158,7 +157,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
                 <p className="text-[10px] text-primary font-bold uppercase tracking-[0.2em] mt-3">{emp.title}</p>
               </div>
               
-              {!isSpinning && emp.id === winnerId && (
+              {showWinnerUI && emp.id === winnerId && (
                 <div className="absolute top-8 right-8 bg-secondary text-black font-black px-6 py-2 rounded-full text-[10px] uppercase italic animate-pulse glow-gold border border-white/20">
                   WINNER
                 </div>
