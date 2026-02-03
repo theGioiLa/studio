@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -23,7 +24,7 @@ export default function Home() {
               Open Main Display
             </Button>
           </Link>
-          <Link href="/remote?vipName=VIP Guest" className="w-full">
+          <Link href="/remote" className="w-full">
             <Button variant="outline" className="w-full py-10 text-xl font-black border-secondary text-secondary hover:bg-secondary/10 uppercase italic tracking-widest">
               Open VIP Remote
             </Button>

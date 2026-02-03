@@ -1,8 +1,7 @@
 
 'use client';
 
-import { useEffect, Suspense, useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect, Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { 
   useFirestore, 
@@ -10,6 +9,7 @@ import {
   useCollection,
   useMemoFirebase, 
   updateDocumentNonBlocking,
+  setDocumentNonBlocking,
   useAuth,
   useUser,
   initiateAnonymousSignIn
@@ -17,17 +17,29 @@ import {
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
-import { Trophy, RefreshCw, Users, ArrowLeft } from 'lucide-react';
+import { Trophy, RefreshCw, ArrowLeft, Lock, Key, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
+// Authorized VIP List
+const AUTHORIZED_VIPS = [
+  { id: 'admin123', name: 'General Manager', role: 'admin' },
+  { id: 'vip001', name: 'Chief Guest', role: 'vip' },
+  { id: 'vip002', name: 'Special Guest', role: 'vip' },
+  { id: 'vip003', name: 'Partner Guest', role: 'vip' },
+];
+
+const SPIN_LIMIT = 2;
 
 function RemoteContent() {
-  const searchParams = useSearchParams();
-  const vipName = searchParams.get('vipName') || 'VIP Guest';
   const db = useFirestore();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
+  const [vipIdInput, setVipIdInput] = useState('');
+  const [loggedInVip, setLoggedInVip] = useState<{ id: string; name: string; role: string } | null>(null);
+  const [loginError, setLoginError] = useState('');
 
-  // Ensure user is signed in anonymously for write permissions
+  // Ensure user is signed in anonymously
   useEffect(() => {
     if (!isUserLoading && !user) {
       initiateAnonymousSignIn(auth);
@@ -38,51 +50,115 @@ function RemoteContent() {
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc'), limit(5)), [db]);
   
+  const vipUsageRef = useMemoFirebase(() => 
+    loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null
+  , [db, loggedInVip]);
+
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees } = useCollection(employeesRef);
   const { data: recentWinners } = useCollection(winnersQuery);
+  const { data: usageData } = useDoc(vipUsageRef);
 
-  // Find winner info from employees list
+  const spinsUsed = usageData?.spinCount || 0;
+  const isLimitReached = loggedInVip?.role !== 'admin' && spinsUsed >= SPIN_LIMIT;
+
   const winnerInfo = useMemo(() => {
-    // Only show winner if showResult is true AND we have an ID
     if (!gameState?.currentWinnerId || !gameState?.showResult || !employees) return null;
     return employees.find(e => e.id === gameState.currentWinnerId);
   }, [gameState?.currentWinnerId, gameState?.showResult, employees]);
 
   useEffect(() => {
-    if (!user) return;
-    // Notify Main Display that VIP is connected
+    if (!user || !loggedInVip) return;
     updateDocumentNonBlocking(gameStateRef, {
-      activeVip: vipName,
+      activeVip: loggedInVip.name,
       lastVipConnection: Date.now()
     });
-  }, [vipName, gameStateRef, user]);
+  }, [loggedInVip, gameStateRef, user]);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const found = AUTHORIZED_VIPS.find(v => v.id.toLowerCase() === vipIdInput.toLowerCase());
+    if (found) {
+      setLoggedInVip(found);
+      setLoginError('');
+    } else {
+      setLoginError('Invalid VIP ID. Please try again.');
+    }
+  };
 
   const handleSpin = () => {
-    if (gameState?.isSpinning || !user) return;
+    if (gameState?.isSpinning || !user || !loggedInVip || isLimitReached) return;
     
-    // Haptic feedback on mobile
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate(200);
     }
 
-    // Trigger spin state immediately
+    // Increment Usage
+    if (vipUsageRef) {
+      setDocumentNonBlocking(vipUsageRef, {
+        id: loggedInVip.id,
+        spinCount: spinsUsed + 1
+      }, { merge: true });
+    }
+
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
       showResult: false,
-      triggerBy: vipName,
+      triggerBy: loggedInVip.name,
       lastUpdate: Date.now(),
-      currentWinnerId: '' // Reset winner for new spin
+      currentWinnerId: ''
     });
   };
 
-  // Determine if we should show "Spinning" state
-  // Spinning if: explicitly spinning OR (has winner but reveal is not yet triggered by main display)
   const isCurrentlyBusy = gameState?.isSpinning || (gameState?.currentWinnerId && !gameState?.showResult);
+
+  if (!loggedInVip) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-sm"
+        >
+          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-primary/20">
+            <Lock className="w-10 h-10 text-primary" />
+          </div>
+          <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">VIP Access</h1>
+          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Enter your authorized ID to control the spin</p>
+          
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="relative">
+              <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
+              <Input
+                placeholder="Enter VIP ID"
+                value={vipIdInput}
+                onChange={(e) => setVipIdInput(e.target.value)}
+                className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold"
+              />
+            </div>
+            {loginError && (
+              <div className="flex items-center gap-2 text-destructive text-xs font-bold uppercase tracking-widest animate-shake">
+                <AlertCircle className="w-4 h-4" />
+                {loginError}
+              </div>
+            )}
+            <Button type="submit" className="w-full h-14 text-lg font-black bg-primary hover:bg-primary/90 glow-pink uppercase italic tracking-widest">
+              Unlock Controller
+            </Button>
+          </form>
+          
+          <Link href="/">
+            <Button variant="ghost" className="mt-8 text-white/30 hover:text-white uppercase text-[10px] tracking-widest">
+              Back to Portal
+            </Button>
+          </Link>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center p-6 overflow-x-hidden relative">
-      {/* Role Selection Link */}
       <div className="absolute top-6 left-6 z-50">
         <Link href="/">
           <Button variant="ghost" size="sm" className="text-white/40 hover:text-white hover:bg-white/10 text-[10px] font-black uppercase tracking-widest gap-2">
@@ -92,24 +168,20 @@ function RemoteContent() {
         </Link>
       </div>
 
-      {/* Header section - Always centered */}
-      <div className="text-center w-full py-8 mt-12 md:mt-0">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
+      <div className="text-center w-full py-8 mt-12">
+        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 mb-4">
-            <span className="text-primary font-black uppercase tracking-widest text-[10px]">Official Controller</span>
+            <span className="text-primary font-black uppercase tracking-widest text-[10px]">
+              {loggedInVip.role === 'admin' ? 'Admin Controller' : `VIP Controller • ${SPIN_LIMIT - spinsUsed} Spins Left`}
+            </span>
           </div>
-          <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {vipName}</h1>
+          <h1 className="text-2xl font-black text-white italic uppercase tracking-tighter">Welcome, {loggedInVip.name}</h1>
         </motion.div>
       </div>
 
-      {/* Main Interaction Area - Centered vertically in available space */}
       <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md py-4">
         <AnimatePresence mode="wait">
           {isCurrentlyBusy ? (
-            // SPINNING STATE (Show until showResult is true)
             <motion.div
               key="spinning-state"
               initial={{ opacity: 0, scale: 0.9 }}
@@ -127,7 +199,6 @@ function RemoteContent() {
               <p className="text-muted-foreground mt-4 text-xs font-bold tracking-[0.3em] uppercase opacity-60">Watch the Big Screen</p>
             </motion.div>
           ) : winnerInfo ? (
-            // WINNER REVEALED STATE (Only shows when showResult is true)
             <motion.div
               key="winner-revealed"
               initial={{ opacity: 0, y: 30 }}
@@ -139,12 +210,7 @@ function RemoteContent() {
               </div>
               
               <div className="relative w-40 h-40 rounded-3xl overflow-hidden border-4 border-primary/50 mb-6 shadow-xl mt-6">
-                <Image 
-                  src={winnerInfo.imageUrl} 
-                  alt={winnerInfo.name} 
-                  fill 
-                  className="object-cover" 
-                />
+                <Image src={winnerInfo.imageUrl} alt={winnerInfo.name} fill className="object-cover" />
               </div>
 
               <div className="mb-8">
@@ -155,14 +221,16 @@ function RemoteContent() {
 
               <button
                 onClick={handleSpin}
-                className="w-full bg-primary hover:bg-primary/90 text-white font-black py-5 rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-95 shadow-lg glow-pink"
+                disabled={isLimitReached}
+                className="w-full bg-primary hover:bg-primary/90 text-white font-black py-5 rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-95 shadow-lg glow-pink disabled:opacity-50 disabled:grayscale"
               >
                 <RefreshCw className="w-6 h-6" />
-                <span className="italic uppercase tracking-widest text-sm">TRY NEXT SPIN</span>
+                <span className="italic uppercase tracking-widest text-sm">
+                  {isLimitReached ? 'LIMIT REACHED' : 'TRY NEXT SPIN'}
+                </span>
               </button>
             </motion.div>
           ) : (
-            // READY TO SPIN STATE
             <motion.div
               key="spin-button"
               initial={{ scale: 0.8, opacity: 0 }}
@@ -172,22 +240,23 @@ function RemoteContent() {
             >
               <button
                 onClick={handleSpin}
-                disabled={!user}
-                className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_60px_rgba(237,0,140,0.6)] active:scale-90 transition-all relative group disabled:opacity-50"
+                disabled={!user || isLimitReached}
+                className="w-60 h-60 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black text-5xl shadow-[0_0_60px_rgba(237,0,140,0.6)] active:scale-90 transition-all relative group disabled:opacity-50 disabled:grayscale"
               >
-                <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />
-                <span className="tracking-tighter italic">SPIN</span>
-                <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4">TAP TO START</span>
+                {!isLimitReached && <div className="absolute inset-0 rounded-full border-8 border-white/20 animate-[ping_3s_infinite] group-active:animate-none" />}
+                <span className="tracking-tighter italic">{isLimitReached ? 'MAX' : 'SPIN'}</span>
+                <span className="text-[10px] uppercase tracking-[0.4em] font-bold opacity-70 mt-4">
+                  {isLimitReached ? 'SPINS USED' : 'TAP TO START'}
+                </span>
               </button>
-              <div className="mt-8 text-white/40 text-[10px] font-black uppercase tracking-[0.5em] animate-pulse">
-                Ready for the Gala
+              <div className="mt-8 text-white/40 text-[10px] font-black uppercase tracking-[0.5em]">
+                {isLimitReached ? 'Thank you for participating' : 'Ready for the Gala'}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Recent Winners Section */}
       <div className="w-full max-w-md mt-8">
         <div className="flex items-center gap-3 mb-4 opacity-50">
           <Trophy className="w-4 h-4 text-primary" />
