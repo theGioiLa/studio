@@ -1,4 +1,3 @@
-
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
@@ -38,28 +37,32 @@ export function SidebarWinners({ winners }: { winners: any[] }) {
                 fill 
                 className="object-cover" 
               />
-              {/* Prize Icon (Emoji) - Lấy từ dữ liệu Prize */}
+              {/* Prize Icon (Emoji) */}
               <div className="absolute top-0 left-0 bg-secondary text-black w-6 h-6 flex items-center justify-center text-xs rounded-br-lg font-bold shadow-lg z-10">
                 {winner.prizeIcon || '🎁'}
               </div>
             </div>
 
-            <div className="flex-1 overflow-hidden">
+            <div className="flex-1 overflow-hidden flex flex-col justify-center">
               {/* Tên nhân viên */}
-              <div className="font-bold text-lg truncate text-white mb-0.5">
+              <div className="font-bold text-lg truncate text-white mb-0.5 leading-tight">
                 {winner.name || "Award Winner"}
               </div>
               
-              {/* Chức vụ & Phòng ban: Chỉ hiện phòng ban nếu chức vụ trống */}
-              <div className="text-[10px] text-muted-foreground uppercase font-black tracking-widest truncate">
-                {winner.title 
-                  ? `${winner.title} • ${winner.department}` 
-                  : (winner.department || "MytelPay")
-                }
+              {/* Hiển thị Position và Department trên 2 dòng */}
+              <div className="flex flex-col gap-0.5">
+                {winner.title && (
+                  <div className="text-[10px] text-primary font-black uppercase tracking-widest truncate">
+                    {winner.title}
+                  </div>
+                )}
+                <div className="text-[9px] text-muted-foreground uppercase font-bold tracking-widest truncate">
+                  {winner.department || "MytelPay"}
+                </div>
               </div>
             </div>
 
-            {/* Thứ tự thắng (Số thứ tự ngược) */}
+            {/* Thứ tự thắng */}
             <div className="text-primary font-black italic text-xl pr-2">
               #{sortedWinners.length - idx}
             </div>
