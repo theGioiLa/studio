@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Sparkles } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Sparkles, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -136,6 +136,7 @@ export default function DisplayPage() {
   const handlePickWinner = useCallback(async () => {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
     
+    // Prevent re-processing if a winner is already locked for this spin
     if (gameState?.currentWinnerId) {
       processingLockRef.current = true;
       return;
@@ -143,31 +144,49 @@ export default function DisplayPage() {
 
     processingLockRef.current = true;
 
+    // Filter people who haven't won yet (double check history)
     const wonIds = new Set(winners?.map(w => w.employeeId) || []);
     const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
     
     if (availablePool.length === 0) {
+      toast({ variant: "destructive", title: "End of Pool", description: "No available employees left to spin." });
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
       processingLockRef.current = false;
       return;
     }
 
+    // STRICT WHITELIST LOGIC
     const whitelist = currentPrizeTier.eligibleEmployeeIds || [];
     let eligiblePool = availablePool;
+
     if (whitelist.length > 0) {
       eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
+      
+      if (eligiblePool.length === 0) {
+        // ERROR: Prize has whitelist but no one in whitelist is available
+        toast({ 
+          variant: "destructive", 
+          title: "Whitelist Violation", 
+          description: `No eligible participants left for ${currentPrizeTier.name}. Please check Whitelist in Admin.` 
+        });
+        updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
+        processingLockRef.current = false;
+        return;
+      }
     }
-    if (eligiblePool.length === 0) eligiblePool = availablePool;
 
+    // FAIR RANDOM SELECTION
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
+    // UPDATE GAME STATE IMMEDIATELY (ZERO LAG)
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: selectedWinnerId, 
       lastUpdate: Date.now() 
     });
-  }, [employees, currentPrizeTier, gameStateRef, winners, gameState?.currentWinnerId]);
+  }, [employees, currentPrizeTier, gameStateRef, winners, gameState?.currentWinnerId, toast]);
 
+  // Sync isSpinning signal with selection logic
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       handlePickWinner();
@@ -182,6 +201,7 @@ export default function DisplayPage() {
       const winnerData = employees?.find(e => e.id === winnerId);
 
       if (winnerId && winnerData) {
+        // CAPTURE WINNER DATA TO PREVENT DISCREPANCY
         setCapturedWinner(winnerData);
         
         const winnerHistoryRef = doc(db, 'winners', winnerId);
