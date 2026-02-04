@@ -54,12 +54,11 @@ import {
   UserCheck,
   Activity,
   Edit2,
-  Check,
-  CheckSquare,
-  Square,
   ListChecks,
   Trash2,
-  Home
+  Home,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -376,8 +375,8 @@ export default function AdminPage() {
                              <Input 
                               type="number" 
                               className="w-16 h-8 bg-black/20 text-xs border-white/10 font-bold text-center" 
-                              defaultValue={usage?.maxSpins || 0}
-                              onBlur={(e) => handleSetMaxSpins(vvip.id, parseInt(e.target.value) || 0)}
+                              value={usage?.maxSpins ?? 0}
+                              onChange={(e) => handleSetMaxSpins(vvip.id, parseInt(e.target.value) || 0)}
                              />
                              <span className="text-[9px] uppercase font-bold text-white/20">Max</span>
                            </div>
@@ -535,20 +534,20 @@ export default function AdminPage() {
             <div className="grid gap-4">
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Official ID</Label>
-                <input value={editingEmployee.id} onChange={(e) => setEditingEmployee({...editingEmployee, id: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="e.g. 140383" />
+                <input value={editingEmployee.id || ''} onChange={(e) => setEditingEmployee({...editingEmployee, id: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="e.g. 140383" />
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Full Name</Label>
-                <input value={editingEmployee.name} onChange={(e) => setEditingEmployee({...editingEmployee, name: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
+                <input value={editingEmployee.name || ''} onChange={(e) => setEditingEmployee({...editingEmployee, name: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Position (Job Title)</Label>
-                <input value={editingEmployee.title} onChange={(e) => setEditingEmployee({...editingEmployee, title: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="e.g. CEO, Manager..." />
+                <input value={editingEmployee.title || ''} onChange={(e) => setEditingEmployee({...editingEmployee, title: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="e.g. CEO, Manager..." />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Department</Label>
-                  <Select value={editingEmployee.department} onValueChange={(val) => setEditingEmployee({...editingEmployee, department: val})}>
+                  <Select value={editingEmployee.department || 'MytelPay'} onValueChange={(val) => setEditingEmployee({...editingEmployee, department: val})}>
                     <SelectTrigger className="bg-white/5 border-white/10 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent className="bg-card border-white/10 text-white">
                       {DEPARTMENTS.map(d => <SelectItem key={d} value={d} className="text-xs">{d}</SelectItem>)}
@@ -557,7 +556,7 @@ export default function AdminPage() {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Role</Label>
-                  <Select value={editingEmployee.role} onValueChange={(val: any) => setEditingEmployee({...editingEmployee, role: val})}>
+                  <Select value={editingEmployee.role || 'VIP'} onValueChange={(val: any) => setEditingEmployee({...editingEmployee, role: val})}>
                     <SelectTrigger className="bg-white/5 border-white/10 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent className="bg-card border-white/10 text-white">
                       <SelectItem value="Super Admin" className="text-xs">Super Admin</SelectItem>
@@ -570,7 +569,7 @@ export default function AdminPage() {
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Avatar URL</Label>
-                <input value={editingEmployee.imageUrl} onChange={(e) => setEditingEmployee({...editingEmployee, imageUrl: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-xs" />
+                <input value={editingEmployee.imageUrl || ''} onChange={(e) => setEditingEmployee({...editingEmployee, imageUrl: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-xs" />
               </div>
             </div>
           </div>
@@ -587,30 +586,30 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Prize ID</Label>
-                  <input value={editingPrize.id} disabled className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm opacity-50 cursor-not-allowed" />
+                  <input value={editingPrize.id || ''} disabled className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm opacity-50 cursor-not-allowed" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Emoji Icon</Label>
-                  <input value={editingPrize.icon} onChange={(e) => setEditingPrize({...editingPrize, icon: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="🎁" />
+                  <input value={editingPrize.icon || ''} onChange={(e) => setEditingPrize({...editingPrize, icon: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="🎁" />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Tier Name</Label>
-                <input value={editingPrize.name} onChange={(e) => setEditingPrize({...editingPrize, name: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
+                <input value={editingPrize.name || ''} onChange={(e) => setEditingPrize({...editingPrize, name: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Rank</Label>
-                  <input type="number" value={editingPrize.rank} onChange={(e) => setEditingPrize({...editingPrize, rank: parseInt(e.target.value)})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
+                  <input type="number" value={editingPrize.rank ?? 0} onChange={(e) => setEditingPrize({...editingPrize, rank: parseInt(e.target.value) || 0})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
                 </div>
                 <div className="space-y-2 col-span-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Total Quantity</Label>
-                  <input type="number" value={editingPrize.quantity} onChange={(e) => setEditingPrize({...editingPrize, quantity: parseInt(e.target.value)})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
+                  <input type="number" value={editingPrize.quantity ?? 0} onChange={(e) => setEditingPrize({...editingPrize, quantity: parseInt(e.target.value) || 0})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Value (MMK)</Label>
-                <input type="number" value={editingPrize.valueMMK} onChange={(e) => setEditingPrize({...editingPrize, valueMMK: parseInt(e.target.value)})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
+                <input type="number" value={editingPrize.valueMMK ?? 0} onChange={(e) => setEditingPrize({...editingPrize, valueMMK: parseInt(e.target.value) || 0})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
               </div>
             </div>
           </div>
