@@ -254,7 +254,7 @@ function RemoteContent() {
                 </div>
               </div>
 
-              <div className="w-full mt-auto">
+              <div className="w-full">
                 <Button 
                   onClick={handleContinue}
                   className="w-full h-16 bg-primary text-white font-black uppercase italic tracking-widest rounded-2xl glow-pink border-b-4 border-black/20 flex items-center justify-center gap-3"
