@@ -38,6 +38,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { 
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { 
   ArrowLeft, 
   UserPlus, 
   Trash2, 
@@ -59,7 +65,8 @@ import {
   Crown,
   HandMetal,
   UserCheck,
-  Check
+  Check,
+  ListChecks
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -215,6 +222,34 @@ export default function AdminPage() {
     setActiveWhitelistPrize({ ...activeWhitelistPrize, eligibleEmployeeIds: newWhitelist });
   };
 
+  const toggleRoleWhitelist = (role: string) => {
+    if (!activeWhitelistPrize || !employees) return;
+    
+    const roleEmployeeIds = employees.filter(e => e.role === role).map(e => e.id);
+    const currentWhitelist = activeWhitelistPrize.eligibleEmployeeIds || [];
+    
+    const allRoleInWhitelist = roleEmployeeIds.every(id => currentWhitelist.includes(id));
+    
+    let newWhitelist: string[];
+    if (allRoleInWhitelist) {
+      // Bỏ tất cả role này khỏi whitelist
+      newWhitelist = currentWhitelist.filter(id => !roleEmployeeIds.includes(id));
+    } else {
+      // Thêm tất cả role này vào whitelist (không trùng lặp)
+      newWhitelist = Array.from(new Set([...currentWhitelist, ...roleEmployeeIds]));
+    }
+    
+    updateDocumentNonBlocking(doc(db, 'prizes', activeWhitelistPrize.id), {
+      eligibleEmployeeIds: newWhitelist
+    });
+    
+    setActiveWhitelistPrize({ ...activeWhitelistPrize, eligibleEmployeeIds: newWhitelist });
+    toast({ 
+      title: allRoleInWhitelist ? "Removed Role" : "Added Role", 
+      description: `${allRoleInWhitelist ? 'Removed all' : 'Added all'} members of role ${role}` 
+    });
+  };
+
   const filteredEmployees = useMemo(() => {
     if (!employees) return [];
     return employees.filter(e => 
@@ -223,6 +258,31 @@ export default function AdminPage() {
       e.department.toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [employees, searchQuery]);
+
+  const employeesByRole = useMemo(() => {
+    if (!employees) return {};
+    const groups: Record<string, Employee[]> = {
+      'Super Admin': [],
+      'VVIP': [],
+      'VIP': [],
+      'VIP1': []
+    };
+    
+    const list = employees.filter(e => 
+      e.name.toLowerCase().includes(prizeSearchQuery.toLowerCase()) || 
+      e.id.includes(prizeSearchQuery)
+    );
+    
+    list.forEach(emp => {
+      if (groups[emp.role]) {
+        groups[emp.role].push(emp);
+      } else {
+        groups[emp.role] = [emp];
+      }
+    });
+    
+    return groups;
+  }, [employees, prizeSearchQuery]);
 
   if (!isAuthorized) {
     return (
@@ -565,32 +625,62 @@ export default function AdminPage() {
           </div>
 
           <ScrollArea className="flex-1 p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {employees?.filter(e => 
-                e.name.toLowerCase().includes(prizeSearchQuery.toLowerCase()) || 
-                e.id.includes(prizeSearchQuery)
-              ).map(emp => {
-                const isSelected = activeWhitelistPrize?.eligibleEmployeeIds?.includes(emp.id);
+            <Accordion type="multiple" defaultValue={['VIP', 'VIP1']} className="w-full space-y-4">
+              {Object.entries(employeesByRole).map(([role, list]) => {
+                if (list.length === 0) return null;
+                const roleInWhitelist = list.filter(e => activeWhitelistPrize?.eligibleEmployeeIds?.includes(e.id));
+                const isAllSelected = roleInWhitelist.length === list.length;
+                
                 return (
-                  <div 
-                    key={emp.id} 
-                    onClick={() => toggleWhitelistMember(emp.id)}
-                    className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between ${isSelected ? 'border-primary bg-primary/10' : 'border-white/5 bg-white/5 hover:border-white/20'}`}
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 shrink-0">
-                         <Image src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/100/100`} alt="" width={32} height={32} className="object-cover" />
-                      </div>
-                      <div className="overflow-hidden">
-                        <div className="text-xs font-black text-white truncate">{emp.name}</div>
-                        <div className="text-[9px] text-white/40 uppercase font-bold">#{emp.id} • {emp.department}</div>
-                      </div>
+                  <AccordionItem key={role} value={role} className="border-white/5 bg-white/5 rounded-2xl px-4 overflow-hidden">
+                    <div className="flex items-center justify-between py-2">
+                      <AccordionTrigger className="flex-1 hover:no-underline py-4">
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm font-black uppercase italic text-white tracking-widest">{role}</span>
+                          <span className="px-2 py-0.5 bg-primary/20 text-primary text-[10px] font-black rounded-full">
+                            {roleInWhitelist.length}/{list.length}
+                          </span>
+                        </div>
+                      </AccordionTrigger>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={(e) => { e.stopPropagation(); toggleRoleWhitelist(role); }}
+                        className={`h-8 px-3 text-[10px] font-black uppercase tracking-widest rounded-full transition-all ${isAllSelected ? 'text-primary hover:text-primary hover:bg-primary/10' : 'text-white/40 hover:text-white hover:bg-white/10'}`}
+                      >
+                        <ListChecks className="w-3 h-3 mr-2" />
+                        {isAllSelected ? 'Deselect All' : 'Select All'}
+                      </Button>
                     </div>
-                    {isSelected && <Check className="w-4 h-4 text-primary shrink-0" />}
-                  </div>
+                    <AccordionContent className="pb-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                        {list.map(emp => {
+                          const isSelected = activeWhitelistPrize?.eligibleEmployeeIds?.includes(emp.id);
+                          return (
+                            <div 
+                              key={emp.id} 
+                              onClick={() => toggleWhitelistMember(emp.id)}
+                              className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between ${isSelected ? 'border-primary bg-primary/10' : 'border-white/5 bg-black/20 hover:border-white/20'}`}
+                            >
+                              <div className="flex items-center gap-2 overflow-hidden">
+                                <div className="w-7 h-7 rounded-full overflow-hidden border border-white/10 shrink-0">
+                                   <Image src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/100/100`} alt="" width={28} height={28} className="object-cover" />
+                                </div>
+                                <div className="overflow-hidden">
+                                  <div className="text-[11px] font-black text-white truncate">{emp.name}</div>
+                                  <div className="text-[8px] text-white/40 uppercase font-bold">#{emp.id}</div>
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-3 h-3 text-primary shrink-0" />}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
                 );
               })}
-            </div>
+            </Accordion>
           </ScrollArea>
 
           <DialogFooter className="p-6 border-t border-white/5 bg-black/40">
@@ -601,4 +691,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
