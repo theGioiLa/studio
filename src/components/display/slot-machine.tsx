@@ -70,13 +70,15 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
   const animationActiveRef = useRef<string | null>(null);
   const currentXRef = useRef(0);
   
-  const itemWidth = 280; // 260px width + 20px gap
-  const centerOffset = 0; // The target should be centered in the view
+  // Physics constants
+  const itemWidth = 280; // 260px + 20px margin
+  const centerOffset = itemWidth / 2; // Point to center of card
+  const [randomJitter] = useState(() => (Math.random() - 0.5) * 40); // Natural random offset ±20px
 
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    // We need a long enough strip to handle high-speed linear spin and the deceleration path
-    const multiplier = Math.max(20, Math.ceil(8000 / (employees.length * itemWidth)));
+    // Creating a long enough strip for infinite spin and smooth stopping
+    const multiplier = Math.max(30, Math.ceil(15000 / (employees.length * itemWidth)));
     return Array(multiplier).fill(employees).flat();
   }, [employees, itemWidth]);
 
@@ -93,35 +95,41 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         setShowWinnerUI(false);
         setIsStopping(false);
         
-        // Phase 1: High speed linear spin for tension
+        // PHASE 1: Constant high-speed spin
         controls.start({
           x: [currentXRef.current, currentXRef.current - fullLoopWidth],
           transition: {
-            duration: 1.5,
+            duration: 1.2,
             ease: "linear",
             repeat: Infinity,
           }
         });
 
-        // Phase 2: Decelerate exactly to the winner
-        // We wait for a fixed tension duration (3s) before starting the ease-out
+        // PHASE 2: Gradual deceleration to the EXACT winner
+        // We wait 3 seconds of tension before triggering the stop
         const stopTimer = setTimeout(() => {
           setIsStopping(true);
           
           const winnerIndex = employees.findIndex(e => e.id === winnerId);
           if (winnerIndex !== -1) {
-            // Calculate where we are in the loop right now
-            const currentOffset = Math.abs(currentXRef.current % fullLoopWidth);
+            const currentX = currentXRef.current;
+            const absX = Math.abs(currentX);
             
-            // We want to stop in the next N loops to ensure smooth deceleration
-            const stopInLoops = 6; 
-            const targetX = -( (stopInLoops * employees.length + winnerIndex) * itemWidth + centerOffset );
+            /**
+             * Calculation for seamless stopping:
+             * We calculate a target that is at least 6 full loops ahead to allow for a 
+             * very smooth cubic-bezier slowing down animation.
+             */
+            const stopInLoops = 6;
+            const targetPosInLoop = (winnerIndex * itemWidth) + centerOffset + randomJitter;
+            const targetAbsX = (Math.ceil(absX / fullLoopWidth) + stopInLoops) * fullLoopWidth + targetPosInLoop;
+            const finalX = -targetAbsX;
 
             controls.start({
-              x: targetX,
+              x: finalX,
               transition: {
-                duration: 7.0, // Long ease out for casino feel
-                ease: [0.16, 1, 0.3, 1], // Custom "friction" curve
+                duration: 7.5, // Cinematic slow down
+                ease: [0.12, 1, 0.28, 1], // Quartic ease out for heavy physics feel
               }
             }).then(() => {
               setShowWinnerUI(true);
@@ -134,6 +142,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         return () => clearTimeout(stopTimer);
       }
     } else if (!isSpinning && !winnerId) {
+      // RESET state
       controls.stop();
       controls.set({ x: 0 });
       currentXRef.current = 0;
@@ -141,14 +150,14 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
       setIsStopping(false);
       animationActiveRef.current = null;
     }
-  }, [isSpinning, winnerId, lastUpdate, employees, controls, fullLoopWidth, onFinish, itemWidth]);
+  }, [isSpinning, winnerId, lastUpdate, employees, controls, fullLoopWidth, onFinish, itemWidth, centerOffset, randomJitter]);
 
   return (
     <div 
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
       style={{ contain: 'paint layout' }}
     >
-      {/* Selection indicators (Bars) */}
+      {/* Selection indicators (Vertical bars) */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
@@ -157,12 +166,12 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
       {/* Selection Arrows (Top & Bottom) */}
       <div className="absolute left-1/2 top-4 -translate-x-1/2 z-30 pointer-events-none">
         <svg width="40" height="20" viewBox="0 0 40 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M20 20L0 0H40L20 20Z" fill="#FBAE17" className="drop-shadow-[0_0_10px_rgba(251,174,23,0.8)]" />
+          <path d="M20 20L0 0H40L20 20Z" fill="#FBAE17" className="drop-shadow-[0_0_15px_rgba(251,174,23,0.9)]" />
         </svg>
       </div>
       <div className="absolute left-1/2 bottom-4 -translate-x-1/2 z-30 pointer-events-none rotate-180">
         <svg width="40" height="20" viewBox="0 0 40 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M20 20L0 0H40L20 20Z" fill="#FBAE17" className="drop-shadow-[0_0_10px_rgba(251,174,23,0.8)]" />
+          <path d="M20 20L0 0H40L20 20Z" fill="#FBAE17" className="drop-shadow-[0_0_15px_rgba(251,174,23,0.9)]" />
         </svg>
       </div>
 
@@ -187,7 +196,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         ))}
       </motion.div>
 
-      {/* Side fades */}
+      {/* Side fades for focus */}
       <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none" />
       <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none" />
     </div>
