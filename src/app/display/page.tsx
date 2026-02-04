@@ -134,8 +134,9 @@ export default function DisplayPage() {
   }, [winners]);
 
   const handleSpinFinish = useCallback(() => {
-    if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== `${gameState.currentWinnerId}-${gameState.lastUpdate}`) {
-      winnerDialogTriggeredRef.current = `${gameState.currentWinnerId}-${gameState.lastUpdate}`;
+    const spinKey = `${gameState?.currentWinnerId}-${gameState?.lastUpdate}`;
+    if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== spinKey) {
+      winnerDialogTriggeredRef.current = spinKey;
       
       const winnerId = gameState.currentWinnerId;
       const winnerData = employees?.find(e => e.id === winnerId);
@@ -195,7 +196,9 @@ export default function DisplayPage() {
       const usageSnap = await getDocs(collection(db, 'vipUsage'));
       usageSnap.forEach((d) => deleteDocumentNonBlocking(doc(db, 'vipUsage', d.id)));
       setDocumentNonBlocking(gameStateRef, { isSpinning: false, showResult: false, triggerBy: '', currentWinnerId: '', mode: 'live', activeVip: null, lastUpdate: Date.now() }, { merge: true });
-      toast({ title: "Session Reset" });
+      toast({ title: "Session Reset Successful" });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Reset Failed" });
     } finally {
       setIsResetting(false);
     }
@@ -229,7 +232,7 @@ export default function DisplayPage() {
           <div className="flex items-center gap-3">
             <Trophy className="w-5 h-5 text-secondary" />
             <div>
-              <p className="text-[9px] font-black uppercase text-white/30 tracking-widest">Prizes Awarded</p>
+              <p className="text-[9px] font-black uppercase text-white/30 tracking-widest">Awards Delivered</p>
               <p className="text-sm font-black text-white italic">{totalWinnersCount} <span className="text-white/20">/</span> {totalAwardCapacity}</p>
             </div>
           </div>
