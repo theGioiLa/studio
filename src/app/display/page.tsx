@@ -498,70 +498,88 @@ export default function DisplayPage() {
 
       {/* Final Summary Dialog - REDESIGNED FOR IMPACT */}
       <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
-        <DialogContent className="bg-[#0a0005] border-secondary/50 shadow-[0_0_200px_rgba(255,215,0,0.3)] max-w-6xl p-0 overflow-hidden border-2 rounded-[4rem] flex flex-col h-[92vh] z-[100]">
+        <DialogContent className="bg-[#0a0005] border-secondary/50 shadow-[0_0_200px_rgba(255,215,0,0.3)] max-w-[95vw] p-0 overflow-hidden border-2 rounded-[4rem] flex h-[92vh] z-[100] outline-none">
           <FireworksEffect />
           
-          <DialogHeader className="p-10 border-b border-white/5 bg-gradient-to-b from-secondary/20 to-transparent shrink-0 relative z-10">
-            <div className="flex flex-col items-center gap-4">
-              <motion.div
-                animate={{ scale: [1, 1.3, 1], rotate: [0, 10, -10, 0] }}
-                transition={{ duration: 4, repeat: Infinity }}
-              >
-                <Sparkles className="w-20 h-20 text-secondary" />
-              </motion.div>
-              <DialogTitle className="text-7xl font-black italic uppercase text-white drop-shadow-[0_0_30px_rgba(255,215,0,0.6)] text-center tracking-tighter">
-                GRAND GALA REVIEW
-              </DialogTitle>
-              <DialogDescription className="text-secondary font-black uppercase tracking-[0.8em] text-lg">
-                YEAR-END AWARDS 2025
-              </DialogDescription>
-            </div>
-          </DialogHeader>
+          {/* Left Column: Header (1) and Message (3) */}
+          <div className="w-[35%] flex flex-col border-r border-white/10 relative z-10 bg-black/40 backdrop-blur-md">
+            <div className="p-12 flex-1 flex flex-col justify-center items-center text-center space-y-12">
+               {/* Block 1: Header */}
+               <div className="space-y-6">
+                 <motion.div
+                   animate={{ scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }}
+                   transition={{ duration: 4, repeat: Infinity }}
+                 >
+                   <Sparkles className="w-24 h-24 text-secondary mx-auto" />
+                 </motion.div>
+                 <h2 className="text-6xl font-black italic uppercase text-white drop-shadow-[0_0_30px_rgba(255,215,0,0.6)] tracking-tighter leading-none">
+                   GRAND GALA REVIEW
+                 </h2>
+                 <p className="text-secondary font-black uppercase tracking-[0.4em] text-xl">
+                   YEAR-END AWARDS 2025
+                 </p>
+               </div>
 
-          <ScrollArea className="flex-1 p-14 relative z-10">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
-              {winners?.map((winner: any) => (
-                <motion.div 
-                  key={winner.id} 
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true }}
-                  className="bg-white/5 border-2 border-white/10 rounded-[3rem] p-6 flex flex-col items-center text-center group hover:bg-white/15 hover:border-primary/50 transition-all duration-300 shadow-2xl"
-                >
-                  <div className="relative w-40 h-40 rounded-[2.5rem] overflow-hidden mb-6 border-4 border-primary/60 shadow-[0_0_30px_rgba(237,0,140,0.3)] group-hover:scale-110 transition-transform">
-                    <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
-                    <div className="absolute top-0 right-0 bg-secondary text-black w-14 h-14 flex items-center justify-center text-3xl rounded-bl-[1.5rem] font-black shadow-xl z-10">
-                      {winner.prizeIcon || '🎁'}
-                    </div>
-                  </div>
-                  <h3 className="font-black text-white uppercase italic text-xl mb-2 w-full tracking-tight leading-none truncate">{winner.name}</h3>
-                  <div className="px-4 py-1 bg-primary/20 border border-primary/30 rounded-full">
-                    <p className="text-[10px] text-primary font-black uppercase tracking-[0.2em]">{winner.prizeName}</p>
-                  </div>
-                </motion.div>
-              ))}
+               {/* Block 3: Message */}
+               <motion.div 
+                 initial={{ opacity: 0, y: 20 }}
+                 animate={{ opacity: 1, y: 0 }}
+                 className="pt-12 border-t border-white/10"
+               >
+                 <h2 className="text-white font-black italic text-4xl leading-tight drop-shadow-2xl tracking-tighter">
+                   "Congratulations to <span className="text-secondary glow-gold">all winners!</span> Thank you to the Board of Directors and everyone for joining MytelPay in 2025. Looking forward to an even more amazing 2026!"
+                 </h2>
+               </motion.div>
             </div>
-          </ScrollArea>
-
-          <DialogFooter className="p-12 border-t border-white/10 bg-black/80 shrink-0 relative z-10">
-            <div className="flex flex-col items-center w-full gap-8">
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-center"
-              >
-                <h2 className="text-white font-black italic text-5xl leading-tight max-w-5xl px-10 drop-shadow-2xl tracking-tighter">
-                  "Congratulations to <span className="text-secondary glow-gold">all winners!</span> Thank you to the Board of Directors and everyone for joining MytelPay in 2025. Looking forward to an even more amazing 2026!"
-                </h2>
-              </motion.div>
+            
+            <div className="p-8 border-t border-white/5 bg-black/40">
               <Button 
                 onClick={() => setShowSummaryDialog(false)}
-                className="px-20 h-16 bg-white/5 border-2 border-white/20 hover:bg-white/10 text-white font-black uppercase italic tracking-[0.5em] rounded-full transition-all text-sm"
+                className="w-full h-16 bg-white/5 border-2 border-white/20 hover:bg-white/10 text-white font-black uppercase italic tracking-[0.3em] rounded-full transition-all text-xs"
               >
                 CLOSE REVIEW
               </Button>
             </div>
-          </DialogFooter>
+          </div>
+
+          {/* Right Column: Winner List (2) */}
+          <div className="flex-1 flex flex-col relative z-10 bg-black/20">
+            <div className="p-10 border-b border-white/5 bg-white/5 flex justify-between items-center backdrop-blur-sm">
+               <h3 className="text-2xl font-black italic uppercase text-secondary">Honor Roll</h3>
+               <div className="px-6 py-2 bg-secondary/20 rounded-full border border-secondary/40 text-secondary font-black uppercase text-xs tracking-widest">
+                 {winners?.length || 0} TOTAL WINNERS
+               </div>
+            </div>
+            
+            <ScrollArea className="flex-1 p-10">
+               <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
+                 {/* Block 2: Winners */}
+                 {winners?.map((winner: any) => (
+                   <motion.div 
+                     key={winner.id} 
+                     initial={{ opacity: 0, scale: 0.8 }}
+                     whileInView={{ opacity: 1, scale: 1 }}
+                     viewport={{ once: true }}
+                     className="bg-white/5 border border-white/10 rounded-[2.5rem] p-5 flex flex-col items-center text-center group hover:bg-white/15 hover:border-primary/50 transition-all duration-300 shadow-xl"
+                   >
+                     <div className="relative w-32 h-32 rounded-[2rem] overflow-hidden mb-4 border-4 border-primary/40 group-hover:scale-105 transition-transform duration-500">
+                        <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
+                        {/* Prize Badge - Huy hiệu to hơn */}
+                        <div className="absolute top-0 right-0 bg-secondary text-black w-12 h-12 flex items-center justify-center text-3xl rounded-bl-[1.2rem] font-black shadow-xl z-10">
+                          {winner.prizeIcon || '🎁'}
+                        </div>
+                     </div>
+                     <h4 className="font-black text-white uppercase italic text-lg leading-tight w-full tracking-tight truncate">
+                       {winner.name}
+                     </h4>
+                     <div className="text-[9px] text-primary font-black uppercase tracking-widest mt-1 opacity-80">
+                       {winner.prizeName}
+                     </div>
+                   </motion.div>
+                 ))}
+               </div>
+            </ScrollArea>
+          </div>
         </DialogContent>
       </Dialog>
 
