@@ -140,7 +140,6 @@ export default function DisplayPage() {
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
     let count = 0;
-    // Sort bottom-up: Higher Rank (e.g. 5) to Lower Rank (e.g. 1)
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
@@ -159,7 +158,6 @@ export default function DisplayPage() {
 
       if (winnerId && winnerData) {
         setCapturedWinner(winnerData);
-        // Persist winner data
         setDocumentNonBlocking(doc(db, 'winners', winnerId), {
           id: winnerId,
           employeeId: winnerId,
@@ -321,6 +319,8 @@ export default function DisplayPage() {
           <div className="relative p-6 flex flex-col items-center">
             {currentPrizeTier && (
               <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter mb-8 w-full h-12 shadow-xl">
+                <span className="text-2xl">{currentPrizeTier.icon || '🎁'}</span>
+                <div className="w-px h-6 bg-black/20" />
                 <span className="text-lg italic">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
               </div>
             )}
