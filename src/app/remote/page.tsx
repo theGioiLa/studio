@@ -17,7 +17,7 @@ import {
 } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Crown, Loader2, Sparkles, Home, CheckCircle, Star, Key, ChevronRight } from 'lucide-react';
+import { Trophy, ArrowLeft, Crown, Loader2, Sparkles, Home, CheckCircle, Star, Key, ChevronRight, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -56,6 +56,7 @@ function RemoteContent() {
   const [loginError, setLoginError] = useState('');
   const [isOptimisticSpinning, setIsOptimisticSpinning] = useState(false);
   const [showDelayedQuota, setShowDelayedQuota] = useState(false);
+  const [countdown, setCountdown] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -80,6 +81,25 @@ function RemoteContent() {
 
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
+
+  // Synchronized countdown for winner reveal
+  useEffect(() => {
+    if (gameState?.showResult && winnerData) {
+      setCountdown(5);
+    } else {
+      setCountdown(0);
+    }
+  }, [gameState?.showResult, winnerData?.id]);
+
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => (prev <= 0 ? 0 : prev - 1));
+      }, 1000);
+    }
+    return () => { if (timer) clearInterval(timer); };
+  }, [countdown]);
 
   useEffect(() => {
     if (!gameState?.isSpinning && !gameState?.showResult && !gameState?.currentWinnerId) {
@@ -139,6 +159,7 @@ function RemoteContent() {
   };
 
   const handleContinue = () => {
+    if (countdown > 0) return;
     updateDocumentNonBlocking(gameStateRef, {
       currentWinnerId: '',
       showResult: false,
@@ -257,9 +278,14 @@ function RemoteContent() {
               <div className="w-full">
                 <Button 
                   onClick={handleContinue}
-                  className="w-full h-16 bg-primary text-white font-black uppercase italic tracking-widest rounded-2xl glow-pink border-b-4 border-black/20 flex items-center justify-center gap-3"
+                  disabled={countdown > 0}
+                  className="w-full h-16 bg-primary text-white font-black uppercase italic tracking-widest rounded-2xl glow-pink border-b-4 border-black/20 flex items-center justify-center gap-3 disabled:opacity-70"
                 >
-                  Continue <ChevronRight className="w-5 h-5" />
+                  {countdown > 0 ? (
+                    <><Clock className="w-5 h-5 animate-spin" /> Wait {countdown}s</>
+                  ) : (
+                    <>Continue <ChevronRight className="w-5 h-5" /></>
+                  )}
                 </Button>
               </div>
             </motion.div>
