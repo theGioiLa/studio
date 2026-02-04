@@ -93,7 +93,6 @@ export default function DisplayPage() {
   const { data: prizes } = useCollection<Prize>(prizesRef);
   const { data: winners } = useCollection(winnersQuery);
 
-  // Khởi tạo GameState nếu chưa có
   useEffect(() => {
     if (gameState === null && !isUserLoading) {
       setDocumentNonBlocking(gameStateRef, {
@@ -130,36 +129,33 @@ export default function DisplayPage() {
     return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
 
+  // Logic chọn người thắng ngay lập tức khi nhận tín hiệu isSpinning
   const handlePickWinner = useCallback(async () => {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
     processingLockRef.current = true;
 
-    // Phản hồi tức thì: Chọn người thắng sau 1s quay kịch tính
-    setTimeout(() => {
-      const availablePool = employees.filter(e => e.status === 'available');
-      if (availablePool.length === 0) {
-        updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
-        processingLockRef.current = false;
-        return;
-      }
+    const availablePool = employees.filter(e => e.status === 'available');
+    if (availablePool.length === 0) {
+      updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
+      processingLockRef.current = false;
+      return;
+    }
 
-      const whitelist = currentPrizeTier.eligibleEmployeeIds || [];
-      let eligiblePool = availablePool;
+    const whitelist = currentPrizeTier.eligibleEmployeeIds || [];
+    let eligiblePool = availablePool;
+    if (whitelist.length > 0) {
+      eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
+    }
+    if (eligiblePool.length === 0) eligiblePool = availablePool;
 
-      if (whitelist.length > 0) {
-        eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
-      }
+    const randomIndex = Math.floor(Math.random() * eligiblePool.length);
+    const selectedWinnerId = eligiblePool[randomIndex].id;
 
-      if (eligiblePool.length === 0) eligiblePool = availablePool;
-
-      const randomIndex = Math.floor(Math.random() * eligiblePool.length);
-      const selectedWinnerId = eligiblePool[randomIndex].id;
-
-      updateDocumentNonBlocking(gameStateRef, { 
-        currentWinnerId: selectedWinnerId, 
-        lastUpdate: Date.now() 
-      });
-    }, 1000); 
+    // Cập nhật Firestore để vòng quay biết điểm dừng
+    updateDocumentNonBlocking(gameStateRef, { 
+      currentWinnerId: selectedWinnerId, 
+      lastUpdate: Date.now() 
+    });
   }, [employees, currentPrizeTier, gameStateRef]);
 
   useEffect(() => {
@@ -168,9 +164,34 @@ export default function DisplayPage() {
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handlePickWinner]);
 
+  // Khi vòng quay bắt đầu dừng hoặc hoàn thành
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== gameState.currentWinnerId) {
       winnerDialogTriggeredRef.current = gameState.currentWinnerId;
+      
+      const winnerId = gameState.currentWinnerId;
+      const winnerData = employees?.find(e => e.id === winnerId);
+
+      if (winnerId && winnerData) {
+        // GHI LỊCH SỬ NGAY LẬP TỨC để Leaderboard cập nhật trong khi Dialog hiện ra
+        const winnerHistoryRef = doc(collection(db, 'winners'));
+        setDocumentNonBlocking(winnerHistoryRef, {
+          id: winnerHistoryRef.id,
+          employeeId: winnerId,
+          name: winnerData.name || "",
+          imageUrl: winnerData.imageUrl || "",
+          chibiImageUrl: winnerData.chibiImageUrl || "",
+          title: winnerData.title || "",
+          department: winnerData.department || "",
+          timestamp: Date.now(),
+          prizeId: currentPrizeTier?.id || 'unknown',
+          prizeName: currentPrizeTier?.name || 'Gala Award',
+          prizeValue: currentPrizeTier?.valueMMK || 0
+        }, { merge: true });
+        
+        updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
+      }
+
       setCountdown(5);
       setShowWinnerDialog(true);
       updateDocumentNonBlocking(gameStateRef, { 
@@ -179,13 +200,13 @@ export default function DisplayPage() {
         lastUpdate: Date.now() 
       });
     }
-  }, [gameState?.currentWinnerId, gameStateRef]);
+  }, [gameState?.currentWinnerId, gameStateRef, employees, db, currentPrizeTier]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (showWinnerDialog && countdown > 0) {
       timer = setInterval(() => {
-        setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+        setCountdown((prev) => (prev <= 0 ? 0 : prev - 1));
       }, 1000);
     }
     return () => { if (timer) clearInterval(timer); };
@@ -193,28 +214,6 @@ export default function DisplayPage() {
 
   const closeWinnerDialog = () => {
     if (countdown > 0) return;
-    
-    const winnerId = gameState?.currentWinnerId;
-    const winnerData = employees?.find(e => e.id === winnerId);
-
-    if (winnerId && winnerData) {
-      const winnerHistoryRef = doc(collection(db, 'winners'));
-      setDocumentNonBlocking(winnerHistoryRef, {
-        id: winnerHistoryRef.id,
-        employeeId: winnerId,
-        name: winnerData.name || "",
-        imageUrl: winnerData.imageUrl || "",
-        chibiImageUrl: winnerData.chibiImageUrl || "",
-        title: winnerData.title || "",
-        department: winnerData.department || "",
-        timestamp: Date.now(),
-        prizeId: currentPrizeTier?.id || 'unknown',
-        prizeName: currentPrizeTier?.name || 'Gala Award',
-        prizeValue: currentPrizeTier?.valueMMK || 0
-      }, { merge: true });
-      
-      updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
-    }
     
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: '', 
