@@ -73,6 +73,7 @@ export default function DisplayPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const [countdown, setCountdown] = useState(0);
+  const [capturedWinner, setCapturedWinner] = useState<Employee | null>(null);
   
   const processingLockRef = useRef(false);
   const winnerDialogTriggeredRef = useRef<string | null>(null);
@@ -129,11 +130,9 @@ export default function DisplayPage() {
     return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
 
-  // Logic chọn người thắng
   const handlePickWinner = useCallback(async () => {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
     
-    // Nếu currentWinnerId đã tồn tại (do màn hình khác đã chọn), ta không chọn lại
     if (gameState?.currentWinnerId) {
       processingLockRef.current = true;
       return;
@@ -141,9 +140,7 @@ export default function DisplayPage() {
 
     processingLockRef.current = true;
 
-    // Lấy ID những người đã thắng từ collection 'winners' để lọc tuyệt đối
     const wonIds = new Set(winners?.map(w => w.employeeId) || []);
-
     const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
     
     if (availablePool.length === 0) {
@@ -174,7 +171,6 @@ export default function DisplayPage() {
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handlePickWinner]);
 
-  // Khi vòng quay kết thúc
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== gameState.currentWinnerId) {
       winnerDialogTriggeredRef.current = gameState.currentWinnerId;
@@ -183,7 +179,8 @@ export default function DisplayPage() {
       const winnerData = employees?.find(e => e.id === winnerId);
 
       if (winnerId && winnerData) {
-        // SỬ DỤNG winnerId LÀM DOCUMENT ID ĐỂ CHỐNG GHI LẶP (IDEMPOTENT)
+        setCapturedWinner(winnerData);
+        
         const winnerHistoryRef = doc(db, 'winners', winnerId);
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerId,
@@ -233,6 +230,7 @@ export default function DisplayPage() {
     });
     
     setShowWinnerDialog(false);
+    setCapturedWinner(null);
     processingLockRef.current = false;
     winnerDialogTriggeredRef.current = null;
   };
@@ -259,6 +257,7 @@ export default function DisplayPage() {
       });
       
       setShowWinnerDialog(false);
+      setCapturedWinner(null);
       processingLockRef.current = false;
       winnerDialogTriggeredRef.current = null;
       toast({ title: "Session Reset Successful" });
@@ -268,11 +267,6 @@ export default function DisplayPage() {
       setTimeout(() => setIsResetting(false), 1000);
     }
   }, [db, gameStateRef, toast]);
-
-  const currentWinnerData = useMemo(() => {
-    if (!employees || !gameState?.currentWinnerId) return null;
-    return employees.find(e => e.id === gameState.currentWinnerId);
-  }, [employees, gameState?.currentWinnerId]);
 
   if (gameState === undefined) return <div className="h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-[0.5em]">System Initializing...</div>;
 
@@ -400,13 +394,13 @@ export default function DisplayPage() {
             </div>
             <div className="flex flex-col items-center">
                 <div className="relative w-48 h-48 rounded-[2rem] overflow-hidden border-4 border-primary/50 shadow-2xl mb-6 group">
-                  {currentWinnerData && (
-                    <Image src={currentWinnerData.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                  {capturedWinner && (
+                    <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent" />
                 </div>
-                <h2 className="text-3xl font-black text-gold uppercase italic mb-1 tracking-tighter">{currentWinnerData?.name}</h2>
-                <div className="text-[9px] text-white/40 font-black uppercase tracking-[0.3em] bg-white/5 px-4 py-1 rounded-full">{currentWinnerData?.department} • {currentWinnerData?.title}</div>
+                <h2 className="text-3xl font-black text-gold uppercase italic mb-1 tracking-tighter">{capturedWinner?.name}</h2>
+                <div className="text-[9px] text-white/40 font-black uppercase tracking-[0.3em] bg-white/5 px-4 py-1 rounded-full">{capturedWinner?.department} • {capturedWinner?.title}</div>
             </div>
             <div className="mt-8 w-full">
               <Button 
