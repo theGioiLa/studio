@@ -139,7 +139,10 @@ export default function DisplayPage() {
 
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
+    
+    // Calculate current tier based on total winners
     let count = 0;
+    // Sort by rank descending (Rank 5, 4, 3, 2, 1) to award smaller prizes first
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
@@ -317,6 +320,7 @@ export default function DisplayPage() {
             <DialogTitle className="text-xl font-black italic uppercase text-white text-center">WINNER REVEALED!</DialogTitle>
           </DialogHeader>
           <div className="relative p-6 flex flex-col items-center">
+            {/* Block 2: Prize info (on top) */}
             {currentPrizeTier && (
               <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter mb-8 w-full h-12 shadow-xl">
                 <span className="text-2xl">{currentPrizeTier.icon || '🎁'}</span>
@@ -324,13 +328,29 @@ export default function DisplayPage() {
                 <span className="text-lg italic">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
               </div>
             )}
+            
+            {/* Block 1: Winner profile */}
             <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-primary/40 mb-4 shadow-2xl">
-              {capturedWinner && <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />}
+              {capturedWinner && (
+                <Image 
+                  src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} 
+                  alt="Winner" 
+                  fill 
+                  className="object-cover" 
+                  data-ai-hint="winner portrait"
+                />
+              )}
             </div>
+            
             <div className="flex flex-col items-center gap-1 mb-6">
-              <h2 className="text-2xl font-black text-secondary uppercase italic text-center drop-shadow-[0_0_10px_rgba(251,174,23,0.4)]">{capturedWinner?.name}</h2>
-              <div className="text-[9px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-1.5 rounded-full border border-white/10">{capturedWinner?.department}</div>
+              <h2 className="text-2xl font-black text-secondary uppercase italic text-center drop-shadow-[0_0_10px_rgba(251,174,23,0.4)]">
+                {capturedWinner?.name}
+              </h2>
+              <div className="text-[9px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-1.5 rounded-full border border-white/10">
+                {capturedWinner?.department}
+              </div>
             </div>
+
             <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-14 text-sm text-white font-black bg-primary uppercase italic tracking-widest rounded-2xl border-b-4 border-black/20 active:translate-y-0.5 glow-pink">
               {countdown > 0 ? <><Clock className="w-4 h-4 animate-spin mr-2" /> {countdown}S</> : "CONTINUE CELEBRATION"}
             </Button>

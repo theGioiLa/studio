@@ -49,6 +49,7 @@ const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isSt
             isWinner && showWinnerUI && "opacity-100 blur-0"
           )}
           sizes="260px"
+          data-ai-hint="employee headshot"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
         
@@ -76,7 +77,8 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
 
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    const multiplier = Math.max(30, Math.ceil(15000 / (employees.length * itemWidth)));
+    // Ensure enough cards for a long, smooth spin
+    const multiplier = Math.max(50, Math.ceil(25000 / (employees.length * itemWidth)));
     return Array(multiplier).fill(employees).flat();
   }, [employees, itemWidth]);
 
@@ -93,13 +95,16 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         setShowWinnerUI(false);
         setIsStopping(false);
         
-        // Use a continuous loop for the initial phase
+        /** 
+         * PHASE 1: CONSTANT SPEED
+         * We use a very long duration linear animation instead of Infinity repeat
+         * to prevent "snapping" when taking over the animation.
+         */
         controls.start({
-          x: [currentXRef.current, currentXRef.current - fullLoopWidth],
+          x: -100000, 
           transition: {
-            duration: 1.5,
+            duration: 120, // 2 minutes of constant spin
             ease: "linear",
-            repeat: Infinity,
           }
         });
 
@@ -108,21 +113,29 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
           
           const winnerIndex = employees.findIndex(e => e.id === winnerId);
           if (winnerIndex !== -1) {
-            // Get exact current position from ref to avoid jerking
+            // Get current exact position to ensure seamless transition
             const currentX = currentXRef.current;
             const absX = Math.abs(currentX);
             
+            // We want to stop after a few more full loops to build tension
             const stopInLoops = 6;
             const targetPosInLoop = (winnerIndex * itemWidth) + centerOffset + randomJitter;
-            const targetAbsX = (Math.ceil(absX / fullLoopWidth) + stopInLoops) * fullLoopWidth + targetPosInLoop;
+            
+            // Calculate absolute target position
+            const currentLoopCount = Math.floor(absX / fullLoopWidth);
+            const targetAbsX = (currentLoopCount + stopInLoops) * fullLoopWidth + targetPosInLoop;
             const finalX = -targetAbsX;
 
-            // Smooth transition from the current X to the target
+            // Stop current linear animation and immediately start deceleration
+            controls.stop();
+            controls.set({ x: currentX });
+            
             controls.start({
               x: finalX,
               transition: {
                 duration: 7.5,
-                ease: [0.12, 1, 0.28, 1], // Consistent Quartic deceleration
+                // Custom cubic-bezier for a natural, mechanical heavy-wheel feel
+                ease: [0.12, 1, 0.28, 1], 
               }
             }).then(() => {
               setShowWinnerUI(true);
@@ -130,7 +143,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
               if (onFinish) onFinish();
             });
           }
-        }, 3000);
+        }, 3000); // 3 seconds of high-speed spin before starting the stop sequence
 
         return () => clearTimeout(stopTimer);
       }
@@ -149,6 +162,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
       style={{ contain: 'paint layout' }}
     >
+      {/* Target Zone Indicators */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
@@ -165,6 +179,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         </svg>
       </div>
 
+      {/* Spinning Rail */}
       <motion.div
         animate={controls}
         initial={{ x: 0 }}
@@ -186,6 +201,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         ))}
       </motion.div>
 
+      {/* Decorative Gradients */}
       <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none" />
       <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none" />
     </div>
