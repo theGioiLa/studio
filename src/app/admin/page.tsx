@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -573,7 +574,7 @@ export default function AdminPage() {
               </div>
             </div>
           </div>
-          <DialogFooter><Button onClick={handleSaveEmployee} className="w-full h-14 bg-primary font-black uppercase italic tracking-widest rounded-xl glow-pink">Commit Changes</Button></DialogFooter>
+          <DialogFooter><Button onClick={handleSaveEmployee} className="w-full h-14 bg-primary font-black uppercase italic tracking-widest rounded-xl glow-pink">Save Changes</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

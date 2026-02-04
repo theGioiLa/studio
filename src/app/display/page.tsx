@@ -343,7 +343,6 @@ export default function DisplayPage() {
                   alt="Winner" 
                   fill 
                   className="object-cover" 
-                  data-ai-hint="winner portrait"
                 />
               )}
             </div>

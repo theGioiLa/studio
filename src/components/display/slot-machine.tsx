@@ -49,7 +49,6 @@ const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isSt
             isWinner && showWinnerUI && "opacity-100 blur-0"
           )}
           sizes="260px"
-          data-ai-hint="employee headshot"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
         
@@ -69,16 +68,14 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
   const [showWinnerUI, setShowWinnerUI] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const animationActiveRef = useRef<string | null>(null);
-  const currentXRef = useRef(0);
   
   const itemWidth = 280; // 260px + 20px margin
   const centerOffset = itemWidth / 2;
-  const [randomJitter] = useState(() => (Math.random() - 0.5) * 40);
 
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    // Ensure enough cards for a long, smooth spin (25000px minimum rail)
-    const multiplier = Math.max(50, Math.ceil(25000 / (employees.length * itemWidth)));
+    // Ensure enough cards for a long, smooth trajectory
+    const multiplier = Math.max(80, Math.ceil(35000 / (employees.length * itemWidth)));
     return Array(multiplier).fill(employees).flat();
   }, [employees, itemWidth]);
 
@@ -95,59 +92,40 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         setShowWinnerUI(false);
         setIsStopping(false);
         
-        // PHASE 1: CONSTANT FAST SPIN (LINEAR)
-        // Duration is long to ensure it doesn't end before the timer triggers the stop
-        controls.start({
-          x: -100000, 
-          transition: {
-            duration: 120, 
-            ease: "linear",
-          }
-        });
+        const winnerIndex = employees.findIndex(e => e.id === winnerId);
+        if (winnerIndex !== -1) {
+          // SINGLE FLUID TRAJECTORY: Acceleration -> Constant -> Deceleration
+          // This avoids the 'jerk' between linear and ease-out transitions
+          const tensionLoops = 15; // Number of loops to spin before stopping
+          const targetPosInLoop = (winnerIndex * itemWidth) + centerOffset + (Math.random() - 0.5) * 40;
+          const targetAbsX = tensionLoops * fullLoopWidth + targetPosInLoop;
+          const finalX = -targetAbsX;
 
-        const stopTimer = setTimeout(() => {
-          setIsStopping(true);
+          controls.start({
+            x: [0, finalX],
+            transition: {
+              duration: 10,
+              // Custom Cubic Bezier for natural 'heavy' feel: Fast start, slow decay
+              ease: [0.12, 1, 0.22, 1], 
+            }
+          }).then(() => {
+            setIsStopping(false);
+            setShowWinnerUI(true);
+            if (onFinish) onFinish();
+          });
           
-          const winnerIndex = employees.findIndex(e => e.id === winnerId);
-          if (winnerIndex !== -1) {
-            // Capture EXACT X position to prevent jump
-            const currentX = currentXRef.current;
-            const absX = Math.abs(currentX);
-            
-            // Calculate stop position: Add enough distance (tension) + specific card index
-            const tensionLoops = 6;
-            const targetPosInLoop = (winnerIndex * itemWidth) + centerOffset + randomJitter;
-            
-            const currentLoopCount = Math.floor(absX / fullLoopWidth);
-            const targetAbsX = (currentLoopCount + tensionLoops) * fullLoopWidth + targetPosInLoop;
-            const finalX = -targetAbsX;
-
-            // Stop the linear motion smoothly by transitioning to the new target
-            controls.start({
-              x: finalX,
-              transition: {
-                duration: 7.5,
-                ease: [0.12, 1, 0.28, 1], // Natural heavy friction feel (Casino style)
-              }
-            }).then(() => {
-              setShowWinnerUI(true);
-              setIsStopping(false);
-              if (onFinish) onFinish();
-            });
-          }
-        }, 3000); // 3 seconds of high-speed spin
-
-        return () => clearTimeout(stopTimer);
+          // Set stopping state midway for visual effects
+          setTimeout(() => setIsStopping(true), 4000);
+        }
       }
     } else if (!isSpinning && !winnerId) {
       controls.stop();
       controls.set({ x: 0 });
-      currentXRef.current = 0;
       setShowWinnerUI(false);
       setIsStopping(false);
       animationActiveRef.current = null;
     }
-  }, [isSpinning, winnerId, lastUpdate, employees, controls, fullLoopWidth, onFinish, itemWidth, centerOffset, randomJitter]);
+  }, [isSpinning, winnerId, lastUpdate, employees, controls, fullLoopWidth, onFinish, itemWidth, centerOffset]);
 
   return (
     <div 
@@ -174,9 +152,6 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         animate={controls}
         initial={{ x: 0 }}
         style={{ willChange: "transform" }}
-        onUpdate={(latest: any) => {
-          if (latest.x !== undefined) currentXRef.current = latest.x;
-        }}
         className="flex items-center absolute h-full px-[50%] transform-gpu"
       >
         {repeatedEmployees.map((emp, idx) => (
