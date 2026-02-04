@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
@@ -258,9 +259,9 @@ function RemoteContent() {
           {isCampaignFinished ? (
             <motion.div key="finished" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center p-10 bg-secondary/10 rounded-[3rem] border-2 border-secondary/20 flex flex-col items-center w-full backdrop-blur-3xl">
                <PartyPopper className="w-20 h-20 text-secondary mb-6" />
-               <h2 className="text-3xl font-black text-white uppercase italic mb-4">Campaign Kết thúc</h2>
+               <h2 className="text-3xl font-black text-white uppercase italic mb-4">Campaign Finished</h2>
                <p className="text-white/60 text-sm font-bold uppercase tracking-widest leading-relaxed">
-                 Cảm ơn VIP {loggedInVip.name} đã tham gia quay thưởng và đồng hành cùng sự kiện.
+                 Thank you, VIP {loggedInVip.name}, for participating and celebrating with us.
                </p>
             </motion.div>
           ) : !isMyTurn ? (
