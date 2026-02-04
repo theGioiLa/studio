@@ -16,7 +16,7 @@ import {
 } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles, AlertTriangle, Coins } from 'lucide-react';
+import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles, AlertTriangle, Coins, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -131,6 +131,14 @@ function RemoteContent() {
             </div>
             {loginError && <div className="text-destructive text-xs font-black uppercase tracking-widest bg-destructive/10 py-3 rounded-xl px-4">{loginError}</div>}
             <Button type="submit" className="w-full h-16 text-xl font-black bg-primary uppercase italic tracking-widest rounded-2xl">Connect Device</Button>
+            
+            <div className="flex justify-center pt-2">
+              <Link href="/">
+                <Button variant="ghost" type="button" className="text-white/20 hover:text-white/60 uppercase text-[10px] font-black tracking-[0.2em] gap-2 hover:bg-transparent">
+                  <Home className="w-3 h-3" /> Back to Home
+                </Button>
+              </Link>
+            </div>
           </form>
         </motion.div>
       </div>
