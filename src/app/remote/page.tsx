@@ -17,7 +17,7 @@ import {
 } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Crown, Loader2, Sparkles, Home, CheckCircle, Star, Key } from 'lucide-react';
+import { Trophy, ArrowLeft, Crown, Loader2, Sparkles, Home, CheckCircle, Star, Key, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -72,19 +72,16 @@ function RemoteContent() {
   const { data: gameState } = useDoc<GameState>(gameStateRef);
   const { data: vipUsage } = useDoc<VipUsage>(vipUsageRef);
 
-  // Fetch winner data specifically for the reveal state
   const winnerRef = useMemoFirebase(() => 
     gameState?.currentWinnerId ? doc(db, 'employees', gameState.currentWinnerId) : null
   , [db, gameState?.currentWinnerId]);
   
-  const { data: winnerData, isLoading: isWinnerLoading } = useDoc<Employee>(winnerRef);
+  const { data: winnerData } = useDoc<Employee>(winnerRef);
 
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
 
-  // Synchronize optimistic state with server state
   useEffect(() => {
-    // Only reset optimistic spinning if we are truly back to IDLE
     if (!gameState?.isSpinning && !gameState?.showResult && !gameState?.currentWinnerId) {
       setIsOptimisticSpinning(false);
     } else if (gameState?.isSpinning || gameState?.showResult) {
@@ -92,10 +89,8 @@ function RemoteContent() {
     }
   }, [gameState?.isSpinning, gameState?.showResult, gameState?.currentWinnerId]);
 
-  // Handle the 5s delay for the quota message
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    
     if (gameState?.showResult && !hasSpinsLeft && isMyTurn) {
       timer = setTimeout(() => {
         setShowDelayedQuota(true);
@@ -104,10 +99,7 @@ function RemoteContent() {
     else if (hasSpinsLeft) {
       setShowDelayedQuota(false);
     }
-
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
+    return () => { if (timer) clearTimeout(timer); };
   }, [gameState?.showResult, hasSpinsLeft, isMyTurn]);
 
   const handleLogin = (e: React.FormEvent) => {
@@ -144,6 +136,16 @@ function RemoteContent() {
       lastUpdate: Date.now(),
       currentWinnerId: '',
     });
+  };
+
+  const handleContinue = () => {
+    updateDocumentNonBlocking(gameStateRef, {
+      currentWinnerId: '',
+      showResult: false,
+      triggerBy: '',
+      lastUpdate: Date.now()
+    });
+    setIsOptimisticSpinning(false);
   };
 
   if (!loggedInVip) {
@@ -243,13 +245,22 @@ function RemoteContent() {
               </div>
               
               <h3 className="text-3xl font-black text-secondary uppercase italic tracking-tighter mb-2 leading-tight">{winnerData.name}</h3>
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 mb-10">
                 <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{winnerData.department}</p>
                 <div className="inline-flex items-center gap-2 justify-center">
                   <Star className="w-3 h-3 text-primary fill-primary" />
                   <p className="text-[11px] text-primary font-bold uppercase tracking-widest italic">{winnerData.title}</p>
                   <Star className="w-3 h-3 text-primary fill-primary" />
                 </div>
+              </div>
+
+              <div className="w-full mt-auto">
+                <Button 
+                  onClick={handleContinue}
+                  className="w-full h-16 bg-primary text-white font-black uppercase italic tracking-widest rounded-2xl glow-pink border-b-4 border-black/20 flex items-center justify-center gap-3"
+                >
+                  Continue <ChevronRight className="w-5 h-5" />
+                </Button>
               </div>
             </motion.div>
           ) : (gameState?.isSpinning || isOptimisticSpinning) ? (
