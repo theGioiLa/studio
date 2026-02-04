@@ -50,7 +50,8 @@ import {
   Plus,
   Coins,
   CheckSquare,
-  Square
+  Square,
+  AlertTriangle
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -151,7 +152,7 @@ export default function AdminPage() {
 
     const found = employees.find(e => 
       e.id.toLowerCase() === adminIdInput.toLowerCase() && 
-      e.role === 'Super Admin'
+      (e.role === 'Super Admin' || e.role === 'VVIP')
     );
 
     if (found) {
@@ -159,9 +160,21 @@ export default function AdminPage() {
       setLoginError('');
       toast({ title: "Authorized", description: `Welcome back, ${found.name}` });
     } else {
-      setLoginError('Access Denied. Only Super Admins can access this panel.');
+      setLoginError('Access Denied. Only Super Admins or VVIPs can access this panel.');
     }
   };
+
+  // Logic phát hiện trùng lặp
+  const duplicateIds = useMemo(() => {
+    if (!employees) return new Set<string>();
+    const seen = new Set<string>();
+    const duplicates = new Set<string>();
+    employees.forEach(e => {
+      if (seen.has(e.id)) duplicates.add(e.id);
+      seen.add(e.id);
+    });
+    return duplicates;
+  }, [employees]);
 
   const sortedAndFilteredEmployees = useMemo(() => {
     if (!employees) return [];
@@ -310,12 +323,12 @@ export default function AdminPage() {
             <Lock className="w-10 h-10 text-primary" />
           </div>
           <h1 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-2">Gala Control</h1>
-          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Super Admin Authentication</p>
+          <p className="text-muted-foreground text-sm uppercase tracking-widest mb-8">Admin Authentication</p>
           <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/40" />
               <Input 
-                placeholder="Enter Super Admin ID" 
+                placeholder="Enter Official ID" 
                 value={adminIdInput} 
                 onChange={(e) => setAdminIdInput(e.target.value)} 
                 className="bg-white/5 border-white/10 h-14 pl-12 text-lg font-bold" 
@@ -344,9 +357,14 @@ export default function AdminPage() {
           </Link>
           <div>
             <h1 className="text-4xl font-black italic uppercase tracking-tighter text-white">Gala <span className="text-secondary">Control</span></h1>
-            <p className="text-muted-foreground uppercase text-[10px] font-bold tracking-[0.4em]">Super Admin Management Portal</p>
+            <p className="text-muted-foreground uppercase text-[10px] font-bold tracking-[0.4em]">Participant & Award Management</p>
           </div>
         </div>
+        {duplicateIds.size > 0 && (
+          <div className="bg-destructive/20 border border-destructive/50 text-destructive text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-full flex items-center gap-2">
+            <AlertTriangle className="w-3 h-3" /> Duplicate IDs detected: {duplicateIds.size}
+          </div>
+        )}
       </header>
 
       <main className="max-w-7xl mx-auto">
@@ -397,7 +415,7 @@ export default function AdminPage() {
                 </TableHeader>
                 <TableBody>
                   {sortedAndFilteredEmployees.map((emp, index) => (
-                    <TableRow key={emp.id} className="border-white/5 hover:bg-white/5">
+                    <TableRow key={emp.id} className={`border-white/5 hover:bg-white/5 ${duplicateIds.has(emp.id) ? 'bg-destructive/10' : ''}`}>
                       <TableCell className="text-center font-bold text-white/40 text-xs">{index + 1}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-4 py-2">
@@ -410,7 +428,9 @@ export default function AdminPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-white/60 text-xs">#{emp.id}</TableCell>
+                      <TableCell className={`font-mono text-xs ${duplicateIds.has(emp.id) ? 'text-destructive font-black' : 'text-white/60'}`}>
+                        #{emp.id} {duplicateIds.has(emp.id) && <AlertTriangle className="inline w-3 h-3 ml-1" />}
+                      </TableCell>
                       <TableCell className="text-white/60 text-[10px] font-bold uppercase tracking-widest">{emp.department}</TableCell>
                       <TableCell>
                         <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${
@@ -489,7 +509,15 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-4">
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Official ID</Label>
-                  <Input disabled={!!editingEmployee} value={newEmp.id || ''} onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} className="bg-white/5 border-white/10" />
+                  <Input 
+                    disabled={!!editingEmployee} 
+                    value={newEmp.id || ''} 
+                    onChange={(e) => setNewEmp({...newEmp, id: e.target.value})} 
+                    className={`bg-white/5 border-white/10 ${!editingEmployee && duplicateIds.has(newEmp.id || '') ? 'border-destructive' : ''}`} 
+                  />
+                  {!editingEmployee && duplicateIds.has(newEmp.id || '') && (
+                    <p className="text-[9px] text-destructive font-bold uppercase">This ID already exists in system.</p>
+                  )}
                 </div>
                 <div className="grid gap-2">
                   <Label className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Full Name</Label>
