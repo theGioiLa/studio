@@ -193,6 +193,7 @@ export default function DisplayPage() {
           timestamp: Date.now(),
           prizeId: currentPrizeTier?.id || 'unknown',
           prizeName: currentPrizeTier?.name || 'Gala Award',
+          prizeIcon: currentPrizeTier?.icon || '🎁',
           prizeValue: currentPrizeTier?.valueMMK || 0
         }, { merge: true });
         

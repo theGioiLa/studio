@@ -1,3 +1,4 @@
+
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,6 +9,8 @@ interface Winner {
   name: string;
   imageUrl: string;
   title: string;
+  department: string;
+  prizeIcon: string;
   timestamp: number;
 }
 
@@ -25,7 +28,7 @@ export function SidebarWinners({ winners }: { winners: any[] }) {
             initial={{ opacity: 0, x: 50, scale: 0.9 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5 }}
-            className="flex items-center gap-4 p-4 bg-white/5 rounded-xl border border-white/5 hover:bg-white/10 transition-colors group"
+            className="flex items-center gap-4 p-4 bg-white/5 rounded-xl border border-white/5 hover:bg-white/10 transition-colors group relative overflow-hidden"
           >
             <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 border border-primary/30 group-hover:border-primary transition-colors">
               <Image 
@@ -34,12 +37,20 @@ export function SidebarWinners({ winners }: { winners: any[] }) {
                 fill 
                 className="object-cover" 
               />
+              <div className="absolute top-0 left-0 bg-secondary text-black w-6 h-6 flex items-center justify-center text-xs rounded-br-lg font-bold shadow-lg">
+                {winner.prizeIcon || '🎁'}
+              </div>
             </div>
             <div className="flex-1 overflow-hidden">
-              <div className="font-bold text-lg truncate text-white">{winner.name || "Award Winner"}</div>
-              <div className="text-xs text-muted-foreground uppercase tracking-widest truncate">{winner.title || "Excellence Award"}</div>
+              <div className="font-bold text-lg truncate text-white mb-0.5">{winner.name || "Award Winner"}</div>
+              <div className="text-[10px] text-muted-foreground uppercase font-black tracking-widest truncate">
+                {winner.title || "Excellence Award"}
+              </div>
+              <div className="text-[9px] text-primary font-bold uppercase tracking-tight truncate opacity-80">
+                {winner.department || "MytelPay"}
+              </div>
             </div>
-            <div className="text-primary font-black italic">#{sortedWinners.length - idx}</div>
+            <div className="text-primary font-black italic text-xl pr-2">#{sortedWinners.length - idx}</div>
           </motion.div>
         ))}
       </AnimatePresence>
