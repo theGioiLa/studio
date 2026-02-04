@@ -143,7 +143,6 @@ export default function DisplayPage() {
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
     let count = 0;
-    // Sort to ensure we handle prioritized ranks correctly
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
@@ -284,7 +283,7 @@ export default function DisplayPage() {
               onClick={() => setShowSummaryDialog(true)}
               className="bg-secondary text-black font-black uppercase italic tracking-widest px-6 h-10 glow-gold"
             >
-              <Star className="w-4 h-4 mr-2" /> Grand Finale
+              <Star className="w-4 h-4 mr-2" /> Hall of Fame
             </Button>
           )}
           <AlertDialog>
@@ -327,12 +326,13 @@ export default function DisplayPage() {
       {/* Winner Reveal Dialog */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => !open && closeWinnerDialog()}>
         <DialogContent className="bg-[#2D001C] border-secondary/40 shadow-[0_0_100px_rgba(237,0,140,0.3)] max-w-lg p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
-          <div className="bg-gradient-to-b from-[#4A002E] to-transparent p-8 text-center border-b border-white/5">
-             <h2 className="text-xl font-black italic uppercase text-white/40 tracking-[0.5em] mb-4">Congratulations!</h2>
+          <DialogHeader className="bg-gradient-to-b from-[#4A002E] to-transparent p-8 text-center border-b border-white/5">
+             <DialogTitle className="text-xl font-black italic uppercase text-white/40 tracking-[0.5em] mb-4">Congratulations!</DialogTitle>
              <div className="inline-flex items-center gap-4 px-8 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter shadow-[0_0_30px_rgba(255,215,0,0.4)]">
                 <span className="text-2xl italic">{currentPrizeTier?.icon} {currentPrizeTier?.name}</span>
              </div>
-          </div>
+             <DialogDescription className="sr-only">Winner reveal announcement</DialogDescription>
+          </DialogHeader>
 
           <div className="relative px-12 pb-12 flex flex-col items-center pt-8">
             <div className="relative w-[280px] h-[380px] rounded-[2.5rem] overflow-hidden border-4 border-primary/40 mb-8 shadow-2xl bg-black/20">
@@ -385,7 +385,7 @@ export default function DisplayPage() {
                      <div className="absolute top-0 left-0 bg-secondary text-black text-[10px] font-black px-1.5 py-0.5 rounded-br-lg">{winner.prizeIcon}</div>
                    </div>
                    <div className="flex-1 overflow-hidden">
-                     <div className="text-sm font-black text-white italic truncate uppercase">{winner.name}</div>
+                     <div className="text-sm font-black text-white italic uppercase truncate">{winner.name}</div>
                      <div className="text-[10px] text-white/40 font-bold uppercase truncate">{winner.department}</div>
                      <div className="text-[9px] text-secondary font-black uppercase mt-1 italic">{winner.prizeName}</div>
                    </div>
