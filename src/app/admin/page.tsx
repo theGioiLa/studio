@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/tabs';
 import { 
   Accordion,
   AccordionContent,
@@ -58,7 +58,8 @@ import {
   CheckSquare,
   Square,
   ListChecks,
-  Trash2
+  Trash2,
+  Home
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -286,10 +287,18 @@ export default function AdminPage() {
           <Lock className="w-10 h-10 text-primary" />
         </div>
         <h1 className="text-3xl font-black text-white italic uppercase mb-8 tracking-tighter">Gala Control</h1>
-        <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto">
+        <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto w-full">
           <Input placeholder="Enter Official ID" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} className="bg-white/5 h-14 text-lg font-bold rounded-2xl border-white/10" />
           {loginError && <div className="text-destructive text-[10px] font-black uppercase tracking-widest">{loginError}</div>}
           <Button type="submit" className="w-full h-14 text-lg font-black bg-primary rounded-2xl uppercase italic tracking-widest glow-pink">Unlock System</Button>
+          
+          <div className="flex justify-center pt-2">
+            <Link href="/">
+              <Button variant="ghost" type="button" className="text-white/20 hover:text-white/60 uppercase text-[10px] font-black tracking-[0.2em] gap-2 hover:bg-transparent">
+                <Home className="w-3 h-3" /> Back to Home
+              </Button>
+            </Link>
+          </div>
         </form>
       </div>
     );
