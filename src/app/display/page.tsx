@@ -38,7 +38,7 @@ import {
   DialogTitle,
   DialogHeader,
   DialogDescription,
-} from "@/Dialog";
+} from "@/components/ui/dialog";
 import Image from 'next/image';
 
 function MytelPayLogo({ className }: { className?: string }) {
@@ -143,6 +143,7 @@ export default function DisplayPage() {
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
     let count = 0;
+    // Sort to ensure we handle prioritized ranks correctly
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
