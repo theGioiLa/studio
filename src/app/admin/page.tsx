@@ -11,7 +11,6 @@ import {
   useMemoFirebase,
   setDocumentNonBlocking,
   updateDocumentNonBlocking,
-  deleteDocumentNonBlocking,
   useAuth,
   useUser,
   initiateAnonymousSignIn
@@ -32,12 +31,12 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter
+  DialogFooter,
+  DialogDescription
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Checkbox } from '@/components/ui/checkbox';
 import { 
   Accordion,
   AccordionContent,
@@ -46,32 +45,22 @@ import {
 } from "@/components/ui/accordion";
 import { 
   ArrowLeft, 
-  UserPlus, 
-  Trash2, 
-  Edit2, 
   Users, 
   Search, 
   Lock, 
-  Key, 
-  Image as ImageIcon, 
   Trophy,
   Plus,
-  Coins,
+  Crown,
+  UserCheck,
+  Activity,
+  Edit2,
+  Check,
   CheckSquare,
   Square,
-  AlertTriangle,
-  History,
-  Activity,
-  Database,
-  Crown,
-  HandMetal,
-  UserCheck,
-  Check,
   ListChecks
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
-import { motion } from 'framer-motion';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface Employee {
@@ -126,13 +115,11 @@ export default function AdminPage() {
 
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const prizesRef = useMemoFirebase(() => query(collection(db, 'prizes'), orderBy('rank', 'asc')), [db]);
-  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const vipUsageRef = useMemoFirebase(() => collection(db, 'vipUsage'), [db]);
   
   const { data: employees } = useCollection<Employee>(employeesRef);
   const { data: prizes } = useCollection<Prize>(prizesRef);
-  const { data: winners } = useCollection<any>(winnersQuery);
   const { data: gameState } = useDoc<GameState>(gameStateRef);
   const { data: vipUsages } = useCollection<VipUsage>(vipUsageRef);
   
@@ -142,7 +129,7 @@ export default function AdminPage() {
   
   const [editingEmployee, setEditingEmployee] = useState<Partial<Employee>>({});
   const [editingPrize, setEditingPrize] = useState<Partial<Prize>>({});
-  const [activeWhitelistPrize, setActiveWhitelistPrize] = useState<Prize | null>(null);
+  const [activeWhitelistPrizeId, setActiveWhitelistPrizeId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [prizeSearchQuery, setPrizeSearchQuery] = useState('');
@@ -152,6 +139,10 @@ export default function AdminPage() {
       initiateAnonymousSignIn(auth);
     }
   }, [user, isAuthLoading, auth]);
+
+  const activeWhitelistPrize = useMemo(() => 
+    prizes?.find(p => p.id === activeWhitelistPrizeId) || null
+  , [prizes, activeWhitelistPrizeId]);
 
   const handleAdminLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,8 +210,6 @@ export default function AdminPage() {
     updateDocumentNonBlocking(doc(db, 'prizes', activeWhitelistPrize.id), {
       eligibleEmployeeIds: newWhitelist
     });
-    
-    setActiveWhitelistPrize({ ...activeWhitelistPrize, eligibleEmployeeIds: newWhitelist });
   };
 
   const toggleRoleWhitelist = (role: string) => {
@@ -242,7 +231,6 @@ export default function AdminPage() {
       eligibleEmployeeIds: newWhitelist
     });
     
-    setActiveWhitelistPrize({ ...activeWhitelistPrize, eligibleEmployeeIds: newWhitelist });
     toast({ 
       title: allRoleInWhitelist ? "Removed Role" : "Added Role", 
       description: `${allRoleInWhitelist ? 'Removed all' : 'Added all'} members of role ${role}` 
@@ -275,8 +263,6 @@ export default function AdminPage() {
     list.forEach(emp => {
       if (groups[emp.role]) {
         groups[emp.role].push(emp);
-      } else {
-        groups[emp.role] = [emp];
       }
     });
     
@@ -513,7 +499,7 @@ export default function AdminPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <Button variant="outline" size="sm" onClick={() => { setEditingPrize(prize); setIsPrizeDialogOpen(true); }} className="h-10 text-[10px] font-black uppercase tracking-widest border-white/10 hover:bg-white/5">Edit</Button>
-                      <Button variant="outline" size="sm" onClick={() => { setActiveWhitelistPrize(prize); setIsWhitelistDialogOpen(true); }} className="h-10 text-[10px] font-black uppercase tracking-widest border-primary/20 text-primary hover:bg-primary/10">Whitelist</Button>
+                      <Button variant="outline" size="sm" onClick={() => { setActiveWhitelistPrizeId(prize.id); setIsWhitelistDialogOpen(true); }} className="h-10 text-[10px] font-black uppercase tracking-widest border-primary/20 text-primary hover:bg-primary/10">Whitelist</Button>
                     </div>
                   </div>
                 ))}
@@ -523,6 +509,7 @@ export default function AdminPage() {
         </Tabs>
       </main>
 
+      {/* Member Editor Dialog */}
       <Dialog open={isEmpDialogOpen} onOpenChange={setIsEmpDialogOpen}>
         <DialogContent className="bg-card border-white/10 text-white rounded-[2rem] max-w-md">
           <DialogHeader><DialogTitle className="text-primary font-black uppercase italic text-2xl tracking-tighter">Member Editor</DialogTitle></DialogHeader>
@@ -572,7 +559,125 @@ export default function AdminPage() {
           <DialogFooter><Button onClick={handleSaveEmployee} className="w-full h-14 bg-primary font-black uppercase italic tracking-widest rounded-xl glow-pink">Commit Changes</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-      {/* ... (rest of Dialogs) */}
+
+      {/* Prize Editor Dialog */}
+      <Dialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
+        <DialogContent className="bg-card border-white/10 text-white rounded-[2rem] max-w-md">
+          <DialogHeader><DialogTitle className="text-secondary font-black uppercase italic text-2xl tracking-tighter">Prize Settings</DialogTitle></DialogHeader>
+          <div className="space-y-6 py-6">
+            <div className="grid gap-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Prize ID</Label>
+                  <Input value={editingPrize.id} disabled className="bg-white/5 border-white/10 opacity-50" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Emoji Icon</Label>
+                  <Input value={editingPrize.icon} onChange={(e) => setEditingPrize({...editingPrize, icon: e.target.value})} className="bg-white/5 border-white/10" placeholder="🎁" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Tier Name</Label>
+                <Input value={editingPrize.name} onChange={(e) => setEditingPrize({...editingPrize, name: e.target.value})} className="bg-white/5 border-white/10" />
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Rank</Label>
+                  <Input type="number" value={editingPrize.rank} onChange={(e) => setEditingPrize({...editingPrize, rank: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+                </div>
+                <div className="space-y-2 col-span-2">
+                  <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Total Quantity</Label>
+                  <Input type="number" value={editingPrize.quantity} onChange={(e) => setEditingPrize({...editingPrize, quantity: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Value (MMK)</Label>
+                <Input type="number" value={editingPrize.valueMMK} onChange={(e) => setEditingPrize({...editingPrize, valueMMK: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+              </div>
+            </div>
+          </div>
+          <DialogFooter><Button onClick={handleSavePrize} className="w-full h-14 bg-secondary text-black font-black uppercase italic tracking-widest rounded-xl glow-gold">Save Tier</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Whitelist Manager Dialog */}
+      <Dialog open={isWhitelistDialogOpen} onOpenChange={setIsWhitelistDialogOpen}>
+        <DialogContent className="bg-card border-white/10 text-white rounded-[2.5rem] max-w-3xl h-[80vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="p-8 border-b border-white/5 shrink-0">
+            <div className="flex justify-between items-start">
+              <div>
+                <DialogTitle className="text-secondary font-black uppercase italic text-3xl tracking-tighter">Whitelist Manager</DialogTitle>
+                <DialogDescription className="text-white/40 font-bold uppercase tracking-widest text-[10px] mt-2">
+                  Assign eligible participants for: <span className="text-white italic">{activeWhitelistPrize?.name}</span>
+                </DialogDescription>
+              </div>
+              <div className="px-6 py-2 bg-primary/10 border border-primary/30 rounded-full text-primary font-black uppercase text-xs tracking-widest">
+                {activeWhitelistPrize?.eligibleEmployeeIds?.length || 0} SELECTED
+              </div>
+            </div>
+            <div className="mt-6 relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+              <Input 
+                placeholder="Search candidates..." 
+                value={prizeSearchQuery}
+                onChange={(e) => setPrizeSearchQuery(e.target.value)}
+                className="bg-white/5 border-white/10 pl-12 h-12 rounded-xl text-sm"
+              />
+            </div>
+          </DialogHeader>
+
+          <ScrollArea className="flex-1 p-8 pt-0">
+            <Accordion type="multiple" defaultValue={['VIP', 'VIP1']} className="space-y-4 pt-8">
+              {Object.entries(employeesByRole).map(([role, list]) => (
+                <AccordionItem key={role} value={role} className="border-white/5 bg-white/5 rounded-2xl overflow-hidden px-4">
+                  <div className="flex justify-between items-center pr-4">
+                    <AccordionTrigger className="hover:no-underline font-black uppercase italic text-xs tracking-widest text-white/80 py-4">
+                      {role} ({list.length})
+                    </AccordionTrigger>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={(e) => { e.stopPropagation(); toggleRoleWhitelist(role); }}
+                      className="text-[10px] font-black uppercase tracking-widest text-primary hover:bg-primary/10"
+                    >
+                      <ListChecks className="w-3 h-3 mr-2" />
+                      {list.every(e => activeWhitelistPrize?.eligibleEmployeeIds?.includes(e.id)) ? 'Deselect All' : 'Select All'}
+                    </Button>
+                  </div>
+                  <AccordionContent className="pb-4">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 pt-2">
+                      {list.map(emp => {
+                        const isSelected = activeWhitelistPrize?.eligibleEmployeeIds?.includes(emp.id);
+                        return (
+                          <button
+                            key={emp.id}
+                            onClick={() => toggleWhitelistMember(emp.id)}
+                            className={`flex items-center gap-3 p-3 rounded-xl border transition-all text-left group ${isSelected ? 'bg-primary/10 border-primary/50' : 'bg-black/20 border-white/5 opacity-50 hover:opacity-100'}`}
+                          >
+                            <div className="shrink-0">
+                              {isSelected ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-white/20" />}
+                            </div>
+                            <div className="overflow-hidden">
+                              <div className="text-[11px] font-bold text-white truncate">{emp.name}</div>
+                              <div className="text-[9px] font-mono text-white/30">#{emp.id}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </ScrollArea>
+
+          <DialogFooter className="p-8 border-t border-white/5 shrink-0 bg-black/20">
+            <Button onClick={() => setIsWhitelistDialogOpen(false)} className="w-full h-14 bg-secondary text-black font-black uppercase italic tracking-widest rounded-xl glow-gold">
+              Finish Assignment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
