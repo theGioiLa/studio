@@ -120,7 +120,8 @@
           "description": "The game mode (demo/live)."
         },
         "activeVip": {
-          "type": "string"
+          "type": "string",
+          "description": "The ID of the VVIP currently authorized to spin."
         },
         "lastUpdate": {
           "type": "number"
@@ -180,11 +181,16 @@
         "spinCount": {
           "type": "number",
           "description": "The number of spins used."
+        },
+        "maxSpins": {
+          "type": "number",
+          "description": "Maximum allowed spins for this VIP."
         }
       },
       "required": [
         "id",
-        "spinCount"
+        "spinCount",
+        "maxSpins"
       ]
     }
   },
