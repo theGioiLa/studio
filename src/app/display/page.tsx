@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3 } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -40,8 +40,10 @@ import {
   DialogTitle,
   DialogDescription,
   DialogHeader,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import Image from 'next/image';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface Employee {
   id: string;
@@ -72,6 +74,7 @@ export default function DisplayPage() {
   const { toast } = useToast();
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
+  const [showSummaryDialog, setShowSummaryDialog] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [capturedWinner, setCapturedWinner] = useState<Employee | null>(null);
   
@@ -87,7 +90,7 @@ export default function DisplayPage() {
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const prizesRef = useMemoFirebase(() => query(collection(db, 'prizes'), orderBy('rank', 'desc')), [db]);
-  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
+  const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'asc')), [db]);
 
   const { data: gameState } = useDoc(gameStateRef);
   const { data: employees } = useCollection<Employee>(employeesRef);
@@ -258,6 +261,7 @@ export default function DisplayPage() {
       });
       
       setShowWinnerDialog(false);
+      setShowSummaryDialog(false);
       setCapturedWinner(null);
       processingLockRef.current = false;
       winnerDialogTriggeredRef.current = null;
@@ -336,7 +340,17 @@ export default function DisplayPage() {
 
           <div className="mt-12 text-center z-10">
              {isGalaComplete ? (
-                <div className="text-4xl font-black italic uppercase text-secondary animate-pulse flex items-center gap-3"><CheckCircle2 className="w-10 h-10" /> All Awards Presented</div>
+               <div className="flex flex-col items-center gap-6">
+                <div className="text-4xl font-black italic uppercase text-secondary animate-pulse flex items-center gap-3">
+                  <CheckCircle2 className="w-10 h-10" /> All Awards Presented
+                </div>
+                <Button 
+                  onClick={() => setShowSummaryDialog(true)}
+                  className="px-12 h-16 bg-secondary hover:bg-secondary/80 text-black font-black uppercase italic text-xl tracking-widest glow-gold rounded-2xl border-b-4 border-black/20"
+                >
+                  <Star className="w-6 h-6 mr-3 fill-black" /> Vinh danh
+                </Button>
+               </div>
              ) : (
                <div className="space-y-6">
                 <div className="flex flex-col items-center gap-2">
@@ -375,6 +389,7 @@ export default function DisplayPage() {
         </aside>
       </main>
 
+      {/* Winner Reveal Dialog */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(247,148,29,0.2)] max-w-lg p-0 overflow-hidden border-2 rounded-[3rem] [&_button[aria-label='Close']]:hidden z-[100]">
           <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
@@ -417,6 +432,50 @@ export default function DisplayPage() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Final Summary Dialog */}
+      <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
+        <DialogContent className="bg-card/98 border-secondary/30 shadow-[0_0_120px_rgba(255,215,0,0.15)] max-w-4xl p-0 overflow-hidden border-2 rounded-[3.5rem] flex flex-col h-[90vh]">
+          <DialogHeader className="p-10 border-b border-white/5 bg-gradient-to-b from-secondary/10 to-transparent shrink-0">
+            <div className="flex flex-col items-center gap-4">
+              <Sparkles className="w-12 h-12 text-secondary animate-pulse" />
+              <DialogTitle className="text-5xl font-black italic uppercase text-gold text-center tracking-tighter">Grand Gala Review</DialogTitle>
+              <DialogDescription className="text-secondary font-black uppercase tracking-[0.4em] text-xs">Year-End Awards 2025</DialogDescription>
+            </div>
+          </DialogHeader>
+
+          <ScrollArea className="flex-1 p-10">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+              {winners?.map((winner: any) => (
+                <div key={winner.id} className="bg-white/5 border border-white/10 rounded-3xl p-6 flex flex-col items-center text-center group hover:bg-white/10 transition-all hover:scale-105 duration-300">
+                  <div className="relative w-28 h-28 rounded-2xl overflow-hidden mb-4 border-2 border-primary/30 shadow-xl">
+                    <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
+                    <div className="absolute top-0 right-0 bg-secondary text-black w-8 h-8 flex items-center justify-center text-lg rounded-bl-xl font-bold shadow-lg z-10">
+                      {winner.prizeIcon || '🎁'}
+                    </div>
+                  </div>
+                  <h3 className="font-black text-white uppercase italic text-sm mb-1 truncate w-full">{winner.name}</h3>
+                  <p className="text-[10px] text-primary font-black uppercase tracking-widest truncate w-full">{winner.prizeName}</p>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+
+          <DialogFooter className="p-10 border-t border-white/5 bg-black/40 shrink-0">
+            <div className="flex flex-col items-center w-full gap-8">
+              <p className="text-center text-white/80 font-bold italic text-lg leading-relaxed max-w-2xl px-4">
+                "Chúc mừng những người chiến thắng, cảm ơn ban giám đốc và tất cả mọi người đã đồng hành cùng MytelPay trong 2025, hướng tới 2026 với nhiều kết quả tuyệt vời hơn"
+              </p>
+              <Button 
+                onClick={() => setShowSummaryDialog(false)}
+                className="px-12 h-14 bg-white/5 border border-white/10 hover:bg-white/10 text-white/60 hover:text-white font-black uppercase tracking-widest rounded-full transition-all"
+              >
+                Đóng bảng vinh danh
+              </Button>
+            </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
