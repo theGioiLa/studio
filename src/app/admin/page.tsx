@@ -57,7 +57,8 @@ import {
   Check,
   CheckSquare,
   Square,
-  ListChecks
+  ListChecks,
+  Trash2
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -198,6 +199,14 @@ export default function AdminPage() {
     }, { merge: true });
     setIsPrizeDialogOpen(false);
     toast({ title: "Prize Saved" });
+  };
+
+  const handleResetWhitelist = () => {
+    if (!activeWhitelistPrizeId) return;
+    updateDocumentNonBlocking(doc(db, 'prizes', activeWhitelistPrizeId), {
+      eligibleEmployeeIds: []
+    });
+    toast({ title: "Whitelist Reset", description: "All participants removed from whitelist." });
   };
 
   const toggleWhitelistMember = (empId: string) => {
@@ -517,15 +526,15 @@ export default function AdminPage() {
             <div className="grid gap-4">
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Official ID</Label>
-                <Input value={editingEmployee.id} onChange={(e) => setEditingEmployee({...editingEmployee, id: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. 140383" />
+                <input value={editingEmployee.id} onChange={(e) => setEditingEmployee({...editingEmployee, id: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="e.g. 140383" />
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Full Name</Label>
-                <Input value={editingEmployee.name} onChange={(e) => setEditingEmployee({...editingEmployee, name: e.target.value})} className="bg-white/5 border-white/10" />
+                <input value={editingEmployee.name} onChange={(e) => setEditingEmployee({...editingEmployee, name: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Position (Job Title)</Label>
-                <Input value={editingEmployee.title} onChange={(e) => setEditingEmployee({...editingEmployee, title: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. CEO, Manager..." />
+                <input value={editingEmployee.title} onChange={(e) => setEditingEmployee({...editingEmployee, title: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="e.g. CEO, Manager..." />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -552,7 +561,7 @@ export default function AdminPage() {
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Avatar URL</Label>
-                <Input value={editingEmployee.imageUrl} onChange={(e) => setEditingEmployee({...editingEmployee, imageUrl: e.target.value})} className="bg-white/5 border-white/10 text-xs" />
+                <input value={editingEmployee.imageUrl} onChange={(e) => setEditingEmployee({...editingEmployee, imageUrl: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-xs" />
               </div>
             </div>
           </div>
@@ -569,30 +578,30 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Prize ID</Label>
-                  <Input value={editingPrize.id} disabled className="bg-white/5 border-white/10 opacity-50" />
+                  <input value={editingPrize.id} disabled className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm opacity-50 cursor-not-allowed" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Emoji Icon</Label>
-                  <Input value={editingPrize.icon} onChange={(e) => setEditingPrize({...editingPrize, icon: e.target.value})} className="bg-white/5 border-white/10" placeholder="🎁" />
+                  <input value={editingPrize.icon} onChange={(e) => setEditingPrize({...editingPrize, icon: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" placeholder="🎁" />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Tier Name</Label>
-                <Input value={editingPrize.name} onChange={(e) => setEditingPrize({...editingPrize, name: e.target.value})} className="bg-white/5 border-white/10" />
+                <input value={editingPrize.name} onChange={(e) => setEditingPrize({...editingPrize, name: e.target.value})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Rank</Label>
-                  <Input type="number" value={editingPrize.rank} onChange={(e) => setEditingPrize({...editingPrize, rank: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+                  <input type="number" value={editingPrize.rank} onChange={(e) => setEditingPrize({...editingPrize, rank: parseInt(e.target.value)})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
                 </div>
                 <div className="space-y-2 col-span-2">
                   <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Total Quantity</Label>
-                  <Input type="number" value={editingPrize.quantity} onChange={(e) => setEditingPrize({...editingPrize, quantity: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+                  <input type="number" value={editingPrize.quantity} onChange={(e) => setEditingPrize({...editingPrize, quantity: parseInt(e.target.value)})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Value (MMK)</Label>
-                <Input type="number" value={editingPrize.valueMMK} onChange={(e) => setEditingPrize({...editingPrize, valueMMK: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+                <input type="number" value={editingPrize.valueMMK} onChange={(e) => setEditingPrize({...editingPrize, valueMMK: parseInt(e.target.value)})} className="flex h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" />
               </div>
             </div>
           </div>
@@ -611,17 +620,27 @@ export default function AdminPage() {
                   Assign eligible participants for: <span className="text-white italic">{activeWhitelistPrize?.name}</span>
                 </DialogDescription>
               </div>
-              <div className="px-6 py-2 bg-primary/10 border border-primary/30 rounded-full text-primary font-black uppercase text-xs tracking-widest">
-                {activeWhitelistPrize?.eligibleEmployeeIds?.length || 0} SELECTED
+              <div className="flex items-center gap-4">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={handleResetWhitelist}
+                  className="text-[10px] font-black uppercase tracking-widest text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 className="w-3 h-3 mr-2" /> Reset Whitelist
+                </Button>
+                <div className="px-6 py-2 bg-primary/10 border border-primary/30 rounded-full text-primary font-black uppercase text-xs tracking-widest">
+                  {activeWhitelistPrize?.eligibleEmployeeIds?.length || 0} SELECTED
+                </div>
               </div>
             </div>
             <div className="mt-6 relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-              <Input 
+              <input 
                 placeholder="Search candidates..." 
                 value={prizeSearchQuery}
                 onChange={(e) => setPrizeSearchQuery(e.target.value)}
-                className="bg-white/5 border-white/10 pl-12 h-12 rounded-xl text-sm"
+                className="flex h-12 w-full rounded-xl border border-white/10 bg-white/5 pl-12 pr-4 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
           </DialogHeader>
