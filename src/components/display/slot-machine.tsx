@@ -21,7 +21,7 @@ interface SlotMachineProps {
   winnerId?: string;
 }
 
-// Thẻ nhân viên được tối ưu hóa để tránh re-render thừa
+// Optimized employee card component to avoid unnecessary re-renders
 const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isStopping }: { 
   emp: Employee, 
   isWinner: boolean, 
@@ -82,7 +82,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   const stopOffsetRef = useRef(140);
   const itemWidth = 280; // 260px width + 20px gap
   
-  // Chỉ render 12 bộ để tối ưu hiệu năng DOM
+  // Render enough items for a smooth loop
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
     return Array(12).fill(employees).flat();
@@ -93,7 +93,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   useEffect(() => {
     if (employees.length === 0) return;
 
-    // Giai đoạn 1: Quay nhanh vô hạn - PHẢN HỒI TỨC THÌ
+    // Fast infinite spin phase
     if (isSpinning && !winnerId && !isStopping) {
       setShowWinnerUI(false);
       controls.start({
@@ -107,16 +107,16 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         }
       });
     } 
-    // Giai đoạn 2: Giảm tốc khi có người thắng
+    // Deceleration phase when winner is picked
     else if (isSpinning && winnerId && !isStopping && !showWinnerUI) {
       setIsStopping(true);
       
       const winnerIndex = employees.findIndex(e => e.id === winnerId);
       if (winnerIndex !== -1) {
-        // Vùng dừng ngẫu nhiên ở trung tâm
+        // Random stop offset in center area
         stopOffsetRef.current = 140 + (Math.random() - 0.5) * 80;
 
-        // Điểm dừng ở bộ gần cuối (bộ thứ 9)
+        // Target a set near the end of the loop
         const targetSetIndex = 9; 
         const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth + stopOffsetRef.current );
 
@@ -133,7 +133,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         });
       }
     } 
-    // Reset
+    // Reset phase
     else if (!isSpinning && !winnerId) {
       controls.stop();
       controls.set({ x: 0 });
@@ -147,19 +147,29 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
       style={{ contain: 'paint layout' }}
     >
-      {/* Kim quay Gold */}
+      {/* Gold selection borders */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-0 bg-secondary/5" />
       </div>
 
-      {/* Mũi tên định vị */}
-      <div className="absolute left-1/2 top-4 z-30 -translate-x-1/2 pointer-events-none animate-bounce">
-        <div className="w-8 h-8 bg-secondary shadow-[0_0_20px_rgba(247,148,29,1)]" style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} />
+      {/* Centered indicators pointing towards the middle */}
+      <div className="absolute left-1/2 top-2 z-30 -translate-x-1/2 pointer-events-none flex flex-col items-center">
+        <motion.div 
+          animate={{ y: [0, 10, 0] }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          className="w-10 h-10 bg-secondary shadow-[0_0_30px_rgba(255,215,0,1)]" 
+          style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} 
+        />
       </div>
-      <div className="absolute left-1/2 bottom-4 z-30 -translate-x-1/2 pointer-events-none animate-bounce rotate-180">
-        <div className="w-8 h-8 bg-secondary shadow-[0_0_20px_rgba(247,148,29,1)]" style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} />
+      <div className="absolute left-1/2 bottom-2 z-30 -translate-x-1/2 pointer-events-none flex flex-col items-center">
+        <motion.div 
+          animate={{ y: [0, -10, 0] }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          className="w-10 h-10 bg-secondary shadow-[0_0_30px_rgba(255,215,0,1)]" 
+          style={{ clipPath: 'polygon(50% 0, 0 100%, 100% 100%)' }} 
+        />
       </div>
 
       <motion.div
@@ -180,7 +190,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
         ))}
       </motion.div>
 
-      {/* Fade 2 bên */}
+      {/* Side fades */}
       <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
       <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
     </div>
