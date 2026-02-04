@@ -28,15 +28,6 @@
           "description": "URL of the employee's original photo.",
           "format": "uri"
         },
-        "chibiImageUrl": {
-          "type": "string",
-          "description": "URL of the employee's AI Chibi version.",
-          "format": "uri"
-        },
-        "aiRole": {
-          "type": "string",
-          "description": "The employee's persona in the AI world."
-        },
         "status": {
           "type": "string",
           "description": "The employee's status (available/won).",

@@ -51,8 +51,6 @@ interface Employee {
   title: string;
   department: string;
   imageUrl: string;
-  chibiImageUrl: string;
-  aiRole: string;
   status: 'available' | 'won';
   role: string;
 }
@@ -202,7 +200,6 @@ export default function DisplayPage() {
           employeeId: winnerId,
           name: winnerData.name || "",
           imageUrl: winnerData.imageUrl || "",
-          chibiImageUrl: winnerData.chibiImageUrl || "",
           title: winnerData.title || "",
           department: winnerData.department || "",
           timestamp: Date.now(),
