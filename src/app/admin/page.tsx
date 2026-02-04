@@ -429,7 +429,9 @@ export default function AdminPage() {
                 <Table>
                   <TableHeader className="bg-white/5">
                     <TableRow className="border-white/5 hover:bg-transparent">
+                      <TableHead className="text-[10px] uppercase font-black tracking-widest py-6 w-12">No.</TableHead>
                       <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Member Info</TableHead>
+                      <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Position</TableHead>
                       <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Role</TableHead>
                       <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Department</TableHead>
                       <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Status</TableHead>
@@ -437,8 +439,9 @@ export default function AdminPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredEmployees.map(emp => (
+                    {filteredEmployees.map((emp, index) => (
                       <TableRow key={emp.id} className="border-white/5 hover:bg-white/5">
+                        <TableCell className="text-xs font-mono text-white/40">{index + 1}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-full overflow-hidden border border-white/10 shrink-0">
@@ -450,6 +453,7 @@ export default function AdminPage() {
                             </div>
                           </div>
                         </TableCell>
+                        <TableCell className="text-xs font-bold text-white/80">{emp.title || '-'}</TableCell>
                         <TableCell>
                           <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-md border ${emp.role === 'VVIP' ? 'border-secondary/40 text-secondary bg-secondary/10' : 'border-white/10 text-white/40'}`}>
                             {emp.role}
@@ -531,6 +535,10 @@ export default function AdminPage() {
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Full Name</Label>
                 <Input value={editingEmployee.name} onChange={(e) => setEditingEmployee({...editingEmployee, name: e.target.value})} className="bg-white/5 border-white/10" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Position (Job Title)</Label>
+                <Input value={editingEmployee.title} onChange={(e) => setEditingEmployee({...editingEmployee, title: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. CEO, Manager..." />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
