@@ -20,7 +20,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Crown } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Crown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -511,18 +511,18 @@ export default function DisplayPage() {
             <DialogDescription className="text-white/60 text-center font-bold uppercase tracking-widest text-[10px] mt-1">Gala Excellence Award</DialogDescription>
           </DialogHeader>
           <div className="relative p-8 flex flex-col items-center text-center">
-            <div className="mb-6">
+            <div className="mb-6 flex flex-col items-center">
                <Trophy className="w-12 h-12 text-secondary mb-4 drop-shadow-[0_0_20px_rgba(247,148,29,0.5)] animate-bounce mx-auto" />
-               <h2 className="text-3xl font-black italic uppercase text-white mb-2">CONGRATS!</h2>
+               <h2 className="text-3xl font-black italic uppercase text-white mb-4">CONGRATS!</h2>
                {currentPrizeTier && (
-                 <div className="inline-flex items-center gap-3 px-4 py-1 bg-secondary text-black rounded-full font-black uppercase text-[10px] tracking-tighter glow-gold">
-                   <span>{currentPrizeTier.name} Winner</span>
-                   <span className="opacity-40">|</span>
-                   <span>{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
+                 <div className="inline-flex items-center gap-6 px-10 py-4 bg-secondary text-black rounded-full font-black uppercase tracking-tighter glow-gold shadow-2xl scale-110 mb-2">
+                   <span className="text-5xl drop-shadow-lg">{currentPrizeTier.icon}</span>
+                   <span className="w-px h-10 bg-black/20" />
+                   <span className="text-3xl italic drop-shadow-md">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
                  </div>
                )}
             </div>
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center mt-6">
                 <div className="relative w-48 h-48 rounded-[2rem] overflow-hidden border-4 border-primary/50 shadow-2xl mb-6 group">
                   {capturedWinner && (
                     <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
@@ -619,9 +619,8 @@ export default function DisplayPage() {
                        viewport={{ once: true }}
                        className={cn(
                          "flex flex-col items-center text-center group transition-all duration-300 p-6 rounded-[2.5rem] relative",
-                         isGrandWinner 
-                          ? "bg-secondary/10 shadow-[0_0_60px_rgba(255,215,0,0.3)] border-2 border-secondary/50" 
-                          : "hover:bg-primary/5 hover:shadow-[0_0_40px_rgba(237,0,140,0.35)]"
+                         "hover:bg-primary/5 hover:shadow-[0_0_40px_rgba(237,0,140,0.35)]",
+                         isGrandWinner && "animate-pulse shadow-[0_0_60px_rgba(255,215,0,0.2)]"
                        )}
                      >
                        {isGrandWinner && (
