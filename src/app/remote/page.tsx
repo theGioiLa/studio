@@ -3,6 +3,7 @@
 
 import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { 
   useFirestore, 
   useDoc, 
@@ -16,7 +17,7 @@ import {
 } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles, AlertTriangle, Coins, Home, CheckCircle } from 'lucide-react';
+import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles, AlertTriangle, Coins, Home, CheckCircle, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -34,6 +35,16 @@ interface VipUsage {
   id: string;
   spinCount: number;
   maxSpins: number;
+}
+
+interface Employee {
+  id: string;
+  name: string;
+  title: string;
+  department: string;
+  imageUrl: string;
+  status: string;
+  role: string;
 }
 
 function RemoteContent() {
@@ -57,9 +68,13 @@ function RemoteContent() {
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const vipUsageRef = useMemoFirebase(() => loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null, [db, loggedInVip]);
   
-  const { data: employees } = useCollection<any>(employeesRef);
+  const { data: employees } = useCollection<Employee>(employeesRef);
   const { data: gameState } = useDoc<GameState>(gameStateRef);
   const { data: vipUsage } = useDoc<VipUsage>(vipUsageRef);
+
+  // Fetch winner data specifically for the reveal state
+  const winnerRef = useMemoFirebase(() => gameState?.currentWinnerId ? doc(db, 'employees', gameState.currentWinnerId) : null, [db, gameState?.currentWinnerId]);
+  const { data: winnerData } = useDoc<Employee>(winnerRef);
 
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
@@ -73,17 +88,14 @@ function RemoteContent() {
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, gameState?.showResult]);
 
-  // Handle the 5-second delay for the quota reached message
   useEffect(() => {
     let timer: NodeJS.Timeout;
     
-    // When a result is shown and it was the last spin
     if (gameState?.showResult && !hasSpinsLeft && isMyTurn) {
       timer = setTimeout(() => {
         setShowDelayedQuota(true);
       }, 5000);
     } 
-    // If it's a fresh turn or we still have spins, hide the delayed quota
     else if (hasSpinsLeft) {
       setShowDelayedQuota(false);
     }
@@ -176,7 +188,7 @@ function RemoteContent() {
         </Link>
       </div>
 
-      <div className="text-center w-full mt-24 mb-12 flex flex-col items-center relative z-10">
+      <div className="text-center w-full mt-24 mb-8 flex flex-col items-center relative z-10">
         <div className="inline-flex items-center gap-3 px-6 py-2 rounded-full bg-secondary/10 border border-secondary/30 mb-6">
           <Crown className="w-4 h-4 text-secondary" />
           <span className="text-secondary font-black uppercase tracking-widest text-[11px]">{loggedInVip.role}</span>
@@ -198,6 +210,40 @@ function RemoteContent() {
                <Lock className="w-16 h-16 text-primary/40 mb-6" />
                <h2 className="text-2xl font-black text-white uppercase italic mb-2">Locked</h2>
                <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Waiting for MC authorization...</p>
+            </motion.div>
+          ) : (gameState?.showResult && winnerData) ? (
+            <motion.div 
+              key="winner" 
+              initial={{ opacity: 0, scale: 0.8, y: 20 }} 
+              animate={{ opacity: 1, scale: 1, y: 0 }} 
+              exit={{ opacity: 0, scale: 0.8 }}
+              className="flex flex-col items-center justify-center text-center w-full p-8 bg-secondary/10 border-2 border-secondary/40 rounded-[3.5rem] shadow-[0_0_80px_rgba(247,148,29,0.15)] backdrop-blur-3xl"
+            >
+              <div className="relative mb-6">
+                <div className="absolute inset-0 bg-secondary blur-3xl opacity-20 animate-pulse" />
+                <Trophy className="w-20 h-20 text-secondary relative z-10 animate-bounce" />
+              </div>
+              <h2 className="text-xl font-black text-white uppercase italic mb-6 tracking-widest">We Have a Winner!</h2>
+              
+              <div className="relative w-48 h-48 rounded-[2.5rem] overflow-hidden border-4 border-secondary shadow-2xl mb-6">
+                <Image 
+                  src={winnerData.imageUrl || `https://picsum.photos/seed/${winnerData.id}/400/400`} 
+                  alt={winnerData.name} 
+                  fill 
+                  className="object-cover" 
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+              </div>
+              
+              <h3 className="text-3xl font-black text-secondary uppercase italic tracking-tighter mb-2 leading-tight">{winnerData.name}</h3>
+              <div className="flex flex-col gap-1">
+                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{winnerData.department}</p>
+                <div className="inline-flex items-center gap-2 justify-center">
+                  <Star className="w-3 h-3 text-primary fill-primary" />
+                  <p className="text-[11px] text-primary font-bold uppercase tracking-widest italic">{winnerData.title}</p>
+                  <Star className="w-3 h-3 text-primary fill-primary" />
+                </div>
+              </div>
             </motion.div>
           ) : isOptimisticSpinning ? (
             <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center w-full">
