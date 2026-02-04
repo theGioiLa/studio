@@ -122,16 +122,12 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
             const targetAbsX = (currentLoopCount + tensionLoops) * fullLoopWidth + targetPosInLoop;
             const finalX = -targetAbsX;
 
-            // Stop the linear motion exactly where it is
-            controls.stop();
-            controls.set({ x: currentX });
-            
-            // PHASE 2: NATURAL CASINO DECELERATION
+            // Stop the linear motion smoothly by transitioning to the new target
             controls.start({
               x: finalX,
               transition: {
                 duration: 7.5,
-                ease: [0.12, 1, 0.28, 1], // Natural heavy friction feel
+                ease: [0.12, 1, 0.28, 1], // Natural heavy friction feel (Casino style)
               }
             }).then(() => {
               setShowWinnerUI(true);
@@ -200,4 +196,3 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
     </div>
   );
 }
-

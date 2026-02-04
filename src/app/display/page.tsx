@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -378,7 +379,7 @@ export default function DisplayPage() {
           </DialogHeader>
           <div className="p-10 max-h-[60vh] overflow-y-auto">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[...winners].sort((a, b) => (a.prizeRank || 999) - (b.prizeRank || 999)).map((winner, idx) => (
+              {(winners || []).slice().sort((a, b) => (a.prizeRank || 999) - (b.prizeRank || 999)).map((winner, idx) => (
                 <div key={winner.id} className="flex items-center gap-4 p-4 bg-white/5 rounded-2xl border border-white/5">
                    <div className="w-16 h-16 rounded-xl overflow-hidden border border-primary/30 relative">
                      <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
