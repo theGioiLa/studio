@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -21,7 +20,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Crown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -213,7 +212,7 @@ export default function DisplayPage() {
   }, [prizes, totalWinnersCount]);
 
   /** 
-   * Specialized sorting logic for Leaderboard and Honor Roll:
+   * Official Sorting Logic:
    * 1. Priority by Prize Rank (1 is highest)
    * 2. Within same rank, sort by timestamp (earliest first)
    */
@@ -608,26 +607,47 @@ export default function DisplayPage() {
             
             <ScrollArea className="flex-1 p-10">
                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-12">
-                 {sortedWinners.map((winner: any) => (
-                   <motion.div 
-                     key={winner.id} 
-                     initial={{ opacity: 0, scale: 0.8 }}
-                     whileInView={{ opacity: 1, scale: 1 }}
-                     viewport={{ once: true }}
-                     className="flex flex-col items-center text-center group transition-all duration-300 p-6 rounded-[2.5rem] hover:bg-primary/5 hover:shadow-[0_0_40px_rgba(237,0,140,0.35)]"
-                   >
-                     <div className="relative w-36 h-36 rounded-[2.5rem] overflow-hidden mb-5 group-hover:scale-110 transition-transform duration-500 shadow-2xl">
-                        <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
-                        {/* Prize Badge - Enlarged */}
-                        <div className="absolute top-0 right-0 bg-secondary text-black w-14 h-14 flex items-center justify-center text-4xl rounded-bl-[1.5rem] font-black shadow-2xl z-10 border-l-2 border-b-2 border-black/10">
-                          {winner.prizeIcon || '🎁'}
-                        </div>
-                     </div>
-                     <h4 className="font-black text-white uppercase italic text-xl leading-tight w-full tracking-tighter truncate drop-shadow-xl">
-                       {winner.name}
-                     </h4>
-                   </motion.div>
-                 ))}
+                 {sortedWinners.map((winner: any) => {
+                   const isGrandWinner = winner.prizeRank === 1;
+                   return (
+                     <motion.div 
+                       key={winner.id} 
+                       initial={{ opacity: 0, scale: 0.8 }}
+                       whileInView={{ opacity: 1, scale: 1 }}
+                       animate={isGrandWinner ? { scale: [1, 1.05, 1] } : {}}
+                       transition={isGrandWinner ? { duration: 2, repeat: Infinity } : {}}
+                       viewport={{ once: true }}
+                       className={cn(
+                         "flex flex-col items-center text-center group transition-all duration-300 p-6 rounded-[2.5rem] relative",
+                         isGrandWinner 
+                          ? "bg-secondary/10 shadow-[0_0_60px_rgba(255,215,0,0.3)] border-2 border-secondary/50" 
+                          : "hover:bg-primary/5 hover:shadow-[0_0_40px_rgba(237,0,140,0.35)]"
+                       )}
+                     >
+                       {isGrandWinner && (
+                         <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-secondary text-black px-4 py-1 rounded-full font-black text-[10px] uppercase italic flex items-center gap-2 shadow-2xl z-20">
+                           <Crown className="w-3 h-3" /> Grand Winner
+                         </div>
+                       )}
+                       <div className={cn(
+                         "relative w-36 h-36 rounded-[2.5rem] overflow-hidden mb-5 transition-transform duration-500 shadow-2xl",
+                         isGrandWinner ? "border-4 border-secondary group-hover:scale-110" : "group-hover:scale-110"
+                       )}>
+                          <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
+                          {/* Prize Badge - Enlarged */}
+                          <div className="absolute top-0 right-0 bg-secondary text-black w-14 h-14 flex items-center justify-center text-4xl rounded-bl-[1.5rem] font-black shadow-2xl z-10 border-l-2 border-b-2 border-black/10">
+                            {winner.prizeIcon || '🎁'}
+                          </div>
+                       </div>
+                       <h4 className={cn(
+                         "font-black uppercase italic text-xl leading-tight w-full tracking-tighter truncate drop-shadow-xl",
+                         isGrandWinner ? "text-secondary" : "text-white"
+                       )}>
+                         {winner.name}
+                       </h4>
+                     </motion.div>
+                   );
+                 })}
                </div>
             </ScrollArea>
           </div>
