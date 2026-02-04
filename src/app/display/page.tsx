@@ -325,40 +325,50 @@ export default function DisplayPage() {
 
       {/* Winner Reveal Dialog */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => !open && closeWinnerDialog()}>
-        <DialogContent className="bg-[#2D001C] border-secondary/40 shadow-[0_0_100px_rgba(237,0,140,0.3)] max-w-lg p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
-          <DialogHeader className="bg-gradient-to-b from-[#4A002E] to-transparent p-8 text-center border-b border-white/5">
-             <DialogTitle className="text-xl font-black italic uppercase text-white/40 tracking-[0.5em] mb-4">Congratulations!</DialogTitle>
-             <div className="inline-flex items-center gap-4 px-8 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter shadow-[0_0_30px_rgba(255,215,0,0.4)]">
-                <span className="text-2xl italic">{currentPrizeTier?.icon} {currentPrizeTier?.name}</span>
-             </div>
-             <DialogDescription className="sr-only">Winner reveal announcement</DialogDescription>
-          </DialogHeader>
+        <DialogContent className="bg-[#2D001C] border-secondary/40 shadow-[0_0_100px_rgba(237,0,140,0.3)] max-w-4xl p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
+          <div className="grid grid-cols-2 h-full">
+            {/* Left Block: Info */}
+            <div className="flex flex-col justify-center p-12 bg-gradient-to-b from-[#4A002E] to-transparent">
+              <DialogHeader className="text-left p-0 mb-8">
+                <DialogTitle className="text-2xl font-black italic uppercase text-white/40 tracking-[0.5em] mb-6">
+                  Congratulations!
+                </DialogTitle>
+                <div className="inline-flex items-center self-start gap-4 px-8 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter shadow-[0_0_30px_rgba(255,215,0,0.4)]">
+                   <span className="text-3xl italic">
+                     {currentPrizeTier?.icon} {(currentPrizeTier?.valueMMK || 0).toLocaleString()} MMK
+                   </span>
+                </div>
+                <DialogDescription className="sr-only">Winner reveal announcement</DialogDescription>
+              </DialogHeader>
 
-          <div className="relative px-12 pb-12 flex flex-col items-center pt-8">
-            <div className="relative w-[280px] h-[380px] rounded-[2.5rem] overflow-hidden border-4 border-primary/40 mb-8 shadow-2xl bg-black/20">
-              {capturedWinner && (
-                <Image 
-                  src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/600"} 
-                  alt="Winner" 
-                  fill 
-                  className="object-cover" 
-                  priority
-                />
-              )}
-            </div>
-            
-            <div className="flex flex-col items-center gap-3 mb-10">
-              <h2 className="text-4xl font-black text-secondary uppercase italic text-center drop-shadow-[0_0_20px_rgba(251,174,23,0.5)] leading-tight tracking-tighter">
-                {capturedWinner?.name}
-              </h2>
-              <div className="text-xs text-white/80 font-black uppercase tracking-[0.3em] bg-white/5 px-8 py-2.5 rounded-full border border-white/10">
-                {capturedWinner?.department}
+              <div className="space-y-6 mb-12">
+                <h2 className="text-5xl font-black text-secondary uppercase italic leading-tight tracking-tighter drop-shadow-[0_0_20px_rgba(251,174,23,0.5)]">
+                  {capturedWinner?.name}
+                </h2>
+                <div className="inline-block text-sm text-white/80 font-black uppercase tracking-[0.3em] bg-white/5 px-8 py-2.5 rounded-full border border-white/10">
+                  {capturedWinner?.department}
+                </div>
               </div>
+
+              <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-16 text-lg text-white font-black bg-primary uppercase italic tracking-widest rounded-2xl border-b-4 border-black/30 active:translate-y-1 active:border-b-0 transition-all glow-pink">
+                {countdown > 0 ? <><Clock className="w-5 h-5 animate-spin mr-3" /> {countdown}S</> : "CONTINUE CELEBRATION"}
+              </Button>
             </div>
 
-            <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-16 text-lg text-white font-black bg-primary uppercase italic tracking-widest rounded-2xl border-b-4 border-black/30 active:translate-y-1 active:border-b-0 transition-all glow-pink">
-              {countdown > 0 ? <><Clock className="w-5 h-5 animate-spin mr-3" /> {countdown}S</> : "CONTINUE CELEBRATION"}
-            </Button>
+            {/* Right Block: Avatar */}
+            <div className="relative bg-black/20 flex items-center justify-center p-12">
+               <div className="relative w-full aspect-[3/4] rounded-[2.5rem] overflow-hidden border-4 border-primary/40 shadow-2xl">
+                {capturedWinner && (
+                  <Image 
+                    src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/600"} 
+                    alt="Winner" 
+                    fill 
+                    className="object-cover" 
+                    priority
+                  />
+                )}
+               </div>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
