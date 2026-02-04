@@ -15,7 +15,7 @@ interface Winner {
 }
 
 export function SidebarWinners({ winners }: { winners: any[] }) {
-  // Sort by timestamp descending just to be sure
+  // Sắp xếp theo thời gian mới nhất lên đầu
   const sortedWinners = [...winners].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
   return (
@@ -30,6 +30,7 @@ export function SidebarWinners({ winners }: { winners: any[] }) {
             exit={{ opacity: 0, scale: 0.5 }}
             className="flex items-center gap-4 p-4 bg-white/5 rounded-xl border border-white/5 hover:bg-white/10 transition-colors group relative overflow-hidden"
           >
+            {/* Ảnh đại diện & Icon Giải thưởng */}
             <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 border border-primary/30 group-hover:border-primary transition-colors">
               <Image 
                 src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} 
@@ -37,23 +38,35 @@ export function SidebarWinners({ winners }: { winners: any[] }) {
                 fill 
                 className="object-cover" 
               />
-              <div className="absolute top-0 left-0 bg-secondary text-black w-6 h-6 flex items-center justify-center text-xs rounded-br-lg font-bold shadow-lg">
+              {/* Prize Icon (Emoji) - Lấy từ dữ liệu Prize */}
+              <div className="absolute top-0 left-0 bg-secondary text-black w-6 h-6 flex items-center justify-center text-xs rounded-br-lg font-bold shadow-lg z-10">
                 {winner.prizeIcon || '🎁'}
               </div>
             </div>
+
             <div className="flex-1 overflow-hidden">
-              <div className="font-bold text-lg truncate text-white mb-0.5">{winner.name || "Award Winner"}</div>
-              <div className="text-[10px] text-muted-foreground uppercase font-black tracking-widest truncate">
-                {winner.title || "Excellence Award"}
+              {/* Tên nhân viên */}
+              <div className="font-bold text-lg truncate text-white mb-0.5">
+                {winner.name || "Award Winner"}
               </div>
-              <div className="text-[9px] text-primary font-bold uppercase tracking-tight truncate opacity-80">
-                {winner.department || "MytelPay"}
+              
+              {/* Chức vụ & Phòng ban: Chỉ hiện phòng ban nếu chức vụ trống */}
+              <div className="text-[10px] text-muted-foreground uppercase font-black tracking-widest truncate">
+                {winner.title 
+                  ? `${winner.title} • ${winner.department}` 
+                  : (winner.department || "MytelPay")
+                }
               </div>
             </div>
-            <div className="text-primary font-black italic text-xl pr-2">#{sortedWinners.length - idx}</div>
+
+            {/* Thứ tự thắng (Số thứ tự ngược) */}
+            <div className="text-primary font-black italic text-xl pr-2">
+              #{sortedWinners.length - idx}
+            </div>
           </motion.div>
         ))}
       </AnimatePresence>
+
       {sortedWinners.length === 0 && (
         <div className="text-center py-20 text-muted-foreground opacity-50 italic">
           No winners yet...
