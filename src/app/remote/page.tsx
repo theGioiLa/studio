@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
@@ -78,13 +77,13 @@ function RemoteContent() {
     const found = employees?.find(e => e.id.toLowerCase() === vipIdInput.toLowerCase());
     if (found) {
       if (found.role !== 'VVIP' && found.role !== 'Super Admin') {
-        setLoginError('Only VVIP accounts can access Remote.');
+        setLoginError('Quyền truy cập dành riêng cho VVIP.');
         return;
       }
       setLoggedInVip({ id: found.id, name: found.name, role: found.role });
       setLoginError('');
     } else {
-      setLoginError('Invalid Employee ID.');
+      setLoginError('Mã ID không hợp lệ.');
     }
   };
 
@@ -116,7 +115,7 @@ function RemoteContent() {
             <Crown className="w-10 h-10 text-primary" />
           </div>
           <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter mb-2">VVIP Remote</h1>
-          <p className="text-muted-foreground text-[10px] uppercase tracking-widest mb-10 font-bold opacity-60">Authentication Required</p>
+          <p className="text-muted-foreground text-[10px] uppercase tracking-widest mb-10 font-bold opacity-60">Xác thực quyền điều khiển</p>
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-primary/40" />
@@ -125,14 +124,14 @@ function RemoteContent() {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                placeholder="VVIP Employee ID"
+                placeholder="VVIP ID"
                 value={vipIdInput}
                 onChange={(e) => setVipIdInput(e.target.value.replace(/[^0-9]/g, ''))}
                 className="bg-white/5 border-white/10 h-16 pl-14 text-xl font-bold rounded-2xl"
               />
             </div>
             {loginError && <div className="text-destructive text-xs font-black uppercase tracking-widest bg-destructive/10 py-3 rounded-xl px-4">{loginError}</div>}
-            <Button type="submit" className="w-full h-16 text-xl font-black bg-primary uppercase italic tracking-widest rounded-2xl">Connect Device</Button>
+            <Button type="submit" className="w-full h-16 text-xl font-black bg-primary uppercase italic tracking-widest rounded-2xl">Kết nối thiết bị</Button>
           </form>
         </motion.div>
       </div>
@@ -144,7 +143,7 @@ function RemoteContent() {
       <div className="absolute top-8 left-8 z-50">
         <Link href="/">
           <Button variant="ghost" size="sm" className="text-white/40 hover:text-white uppercase text-[10px] font-black tracking-widest gap-2 bg-white/5 rounded-full px-4 h-10">
-            <ArrowLeft className="w-4 h-4" /> Exit
+            <ArrowLeft className="w-4 h-4" /> Thoát
           </Button>
         </Link>
       </div>
@@ -158,7 +157,7 @@ function RemoteContent() {
         
         <div className="mt-4 flex items-center gap-4">
           <div className="px-4 py-1.5 bg-white/5 rounded-full border border-white/10">
-            <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Remaining Spins: </span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Lượt quay còn lại: </span>
             <span className="text-secondary font-black ml-2">{(vipUsage?.maxSpins || 0) - (vipUsage?.spinCount || 0)}</span>
           </div>
         </div>
@@ -169,14 +168,14 @@ function RemoteContent() {
           {!isMyTurn ? (
             <motion.div key="wait" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-white/5 backdrop-blur-2xl rounded-[3rem] border-2 border-primary/20 flex flex-col items-center w-full">
                <Lock className="w-16 h-16 text-primary/40 mb-6" />
-               <h2 className="text-2xl font-black text-white uppercase italic mb-2">Locked</h2>
-               <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Waiting for MC authorization...</p>
+               <h2 className="text-2xl font-black text-white uppercase italic mb-2">Đang khóa</h2>
+               <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Vui lòng đợi MC cấp quyền...</p>
             </motion.div>
           ) : !hasSpinsLeft ? (
             <motion.div key="quota" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-destructive/10 backdrop-blur-2xl rounded-[3rem] border-2 border-destructive/20 flex flex-col items-center w-full">
                <AlertTriangle className="w-16 h-16 text-destructive mb-6" />
-               <h2 className="text-2xl font-black text-white uppercase italic mb-2">Quota Reached</h2>
-               <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">All allocated spins used</p>
+               <h2 className="text-2xl font-black text-white uppercase italic mb-2">Hết lượt</h2>
+               <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Đã sử dụng hết số lượt quay định mức</p>
             </motion.div>
           ) : isOptimisticSpinning ? (
             <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center w-full">
@@ -185,7 +184,7 @@ function RemoteContent() {
                 <div className="absolute inset-0 border-8 border-primary border-t-transparent rounded-full animate-spin" />
                 <Sparkles className="absolute w-20 h-20 text-secondary animate-pulse" />
               </div>
-              <div className="text-primary text-4xl font-black italic uppercase animate-pulse">Processing...</div>
+              <div className="text-primary text-4xl font-black italic uppercase animate-pulse">Đang quay...</div>
             </motion.div>
           ) : (
             <motion.button
@@ -196,7 +195,7 @@ function RemoteContent() {
             >
               <div className="absolute inset-[-10px] rounded-full border-2 border-primary/20 animate-ping" />
               <span className="text-5xl italic tracking-tighter">SPIN</span>
-              <span className="text-[10px] uppercase tracking-[0.3em] mt-4 opacity-60 font-black">Release Signal</span>
+              <span className="text-[10px] uppercase tracking-[0.3em] mt-4 opacity-60 font-black">Nhấn để bắt đầu</span>
             </motion.button>
           )}
         </AnimatePresence>
@@ -205,7 +204,7 @@ function RemoteContent() {
       <div className="mt-auto py-12 text-center flex flex-col items-center z-10 w-full">
          <div className="flex items-center gap-3 px-6 py-3 bg-white/5 rounded-full border border-white/10">
             <div className={`w-3 h-3 rounded-full ${gameState ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Gala Uplink: ACTIVE</span>
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Gala Uplink: Đã kết nối</span>
          </div>
       </div>
     </div>
