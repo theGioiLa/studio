@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -232,10 +233,8 @@ export default function AdminPage() {
     
     let newWhitelist: string[];
     if (allRoleInWhitelist) {
-      // Bỏ tất cả role này khỏi whitelist
       newWhitelist = currentWhitelist.filter(id => !roleEmployeeIds.includes(id));
     } else {
-      // Thêm tất cả role này vào whitelist (không trùng lặp)
       newWhitelist = Array.from(new Set([...currentWhitelist, ...roleEmployeeIds]));
     }
     
@@ -325,7 +324,6 @@ export default function AdminPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* VVIP Turns Tab */}
           <TabsContent value="turns" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
@@ -410,7 +408,6 @@ export default function AdminPage() {
             </div>
           </TabsContent>
 
-          {/* Participants Tab */}
           <TabsContent value="participants">
             <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
               <div className="flex justify-between items-center mb-8 gap-4">
@@ -475,7 +472,6 @@ export default function AdminPage() {
             </div>
           </TabsContent>
 
-          {/* Prizes Tab */}
           <TabsContent value="prizes">
             <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
               <div className="flex justify-between items-center mb-8">
@@ -523,7 +519,6 @@ export default function AdminPage() {
         </Tabs>
       </main>
 
-      {/* Employee Dialog */}
       <Dialog open={isEmpDialogOpen} onOpenChange={setIsEmpDialogOpen}>
         <DialogContent className="bg-card border-white/10 text-white rounded-[2rem] max-w-md">
           <DialogHeader><DialogTitle className="text-primary font-black uppercase italic text-2xl tracking-tighter">Member Editor</DialogTitle></DialogHeader>
@@ -570,7 +565,6 @@ export default function AdminPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Prize Dialog */}
       <Dialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
         <DialogContent className="bg-card border-white/10 text-white rounded-[2rem] max-w-md">
           <DialogHeader><DialogTitle className="text-secondary font-black uppercase italic text-2xl tracking-tighter">Reward Editor</DialogTitle></DialogHeader>
@@ -604,7 +598,6 @@ export default function AdminPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Whitelist Dialog */}
       <Dialog open={isWhitelistDialogOpen} onOpenChange={setIsWhitelistDialogOpen}>
         <DialogContent className="bg-card border-white/10 text-white rounded-[2.5rem] max-w-2xl h-[80vh] flex flex-col p-0 overflow-hidden">
           <DialogHeader className="p-8 border-b border-white/5 bg-primary/5">

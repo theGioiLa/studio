@@ -136,7 +136,6 @@ export default function DisplayPage() {
   const handlePickWinner = useCallback(async () => {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
     
-    // Prevent re-processing if a winner is already locked for this spin
     if (gameState?.currentWinnerId) {
       processingLockRef.current = true;
       return;
@@ -144,7 +143,6 @@ export default function DisplayPage() {
 
     processingLockRef.current = true;
 
-    // Filter people who haven't won yet (double check history)
     const wonIds = new Set(winners?.map(w => w.employeeId) || []);
     const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
     
@@ -155,7 +153,6 @@ export default function DisplayPage() {
       return;
     }
 
-    // STRICT WHITELIST LOGIC
     const whitelist = currentPrizeTier.eligibleEmployeeIds || [];
     let eligiblePool = availablePool;
 
@@ -163,7 +160,6 @@ export default function DisplayPage() {
       eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
       
       if (eligiblePool.length === 0) {
-        // ERROR: Prize has whitelist but no one in whitelist is available
         toast({ 
           variant: "destructive", 
           title: "Whitelist Violation", 
@@ -175,18 +171,15 @@ export default function DisplayPage() {
       }
     }
 
-    // FAIR RANDOM SELECTION
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
-    // UPDATE GAME STATE IMMEDIATELY (ZERO LAG)
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: selectedWinnerId, 
       lastUpdate: Date.now() 
     });
   }, [employees, currentPrizeTier, gameStateRef, winners, gameState?.currentWinnerId, toast]);
 
-  // Sync isSpinning signal with selection logic
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
       handlePickWinner();
@@ -201,7 +194,6 @@ export default function DisplayPage() {
       const winnerData = employees?.find(e => e.id === winnerId);
 
       if (winnerId && winnerData) {
-        // CAPTURE WINNER DATA TO PREVENT DISCREPANCY
         setCapturedWinner(winnerData);
         
         const winnerHistoryRef = doc(db, 'winners', winnerId);
@@ -368,7 +360,7 @@ export default function DisplayPage() {
                   onClick={() => setShowSummaryDialog(true)}
                   className="px-12 h-16 bg-secondary hover:bg-secondary/80 text-black font-black uppercase italic text-xl tracking-widest glow-gold rounded-2xl border-b-4 border-black/20"
                 >
-                  <Star className="w-6 h-6 mr-3 fill-black" /> Vinh danh
+                  <Star className="w-6 h-6 mr-3 fill-black" /> Honor Awards
                 </Button>
                </div>
              ) : (
@@ -486,13 +478,13 @@ export default function DisplayPage() {
           <DialogFooter className="p-10 border-t border-white/5 bg-black/40 shrink-0">
             <div className="flex flex-col items-center w-full gap-8">
               <p className="text-center text-white/80 font-bold italic text-lg leading-relaxed max-w-2xl px-4">
-                "Chúc mừng những người chiến thắng, cảm ơn ban giám đốc và tất cả mọi người đã đồng hành cùng MytelPay trong 2025, hướng tới 2026 với nhiều kết quả tuyệt vời hơn"
+                "Congratulations to all winners! Thank you to the Board of Directors and everyone for joining MytelPay in 2025. Looking forward to an even more amazing 2026!"
               </p>
               <Button 
                 onClick={() => setShowSummaryDialog(false)}
                 className="px-12 h-14 bg-white/5 border border-white/10 hover:bg-white/10 text-white/60 hover:text-white font-black uppercase tracking-widest rounded-full transition-all"
               >
-                Đóng bảng vinh danh
+                Close Summary
               </Button>
             </div>
           </DialogFooter>
