@@ -15,11 +15,12 @@ import {
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
+import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, ArrowLeft, Crown, Loader2, Sparkles, Home, CheckCircle, Star, Key, ChevronRight, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { selectWinner } from '@/ai/flows/automated-winner-selection';
 
 interface GameState {
   isSpinning: boolean;
@@ -43,8 +44,18 @@ interface Employee {
   title: string;
   department: string;
   imageUrl: string;
-  status: string;
+  status: 'available' | 'won';
   role: string;
+}
+
+interface Prize {
+  id: string;
+  name: string;
+  icon: string;
+  valueMMK: number;
+  quantity: number;
+  rank: number;
+  eligibleEmployeeIds?: string[];
 }
 
 function RemoteContent() {
@@ -67,22 +78,25 @@ function RemoteContent() {
 
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
+  const prizesRef = useMemoFirebase(() => query(collection(db, 'prizes'), orderBy('rank', 'desc')), [db]);
+  const winnersRef = useMemoFirebase(() => collection(db, 'winners'), [db]);
   const vipUsageRef = useMemoFirebase(() => loggedInVip ? doc(db, 'vipUsage', loggedInVip.id) : null, [db, loggedInVip]);
   
   const { data: employees } = useCollection<Employee>(employeesRef);
   const { data: gameState } = useDoc<GameState>(gameStateRef);
+  const { data: prizes } = useCollection<Prize>(prizesRef);
+  const { data: winners } = useCollection(winnersRef);
   const { data: vipUsage } = useDoc<VipUsage>(vipUsageRef);
 
-  const winnerRef = useMemoFirebase(() => 
+  const currentWinnerRef = useMemoFirebase(() => 
     gameState?.currentWinnerId ? doc(db, 'employees', gameState.currentWinnerId) : null
   , [db, gameState?.currentWinnerId]);
   
-  const { data: winnerData } = useDoc<Employee>(winnerRef);
+  const { data: winnerData } = useDoc<Employee>(currentWinnerRef);
 
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
 
-  // Synchronized countdown for winner reveal
   useEffect(() => {
     if (gameState?.showResult && winnerData) {
       setCountdown(5);
@@ -109,19 +123,6 @@ function RemoteContent() {
     }
   }, [gameState?.isSpinning, gameState?.showResult, gameState?.currentWinnerId]);
 
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (gameState?.showResult && !hasSpinsLeft && isMyTurn) {
-      timer = setTimeout(() => {
-        setShowDelayedQuota(true);
-      }, 5000);
-    } 
-    else if (hasSpinsLeft) {
-      setShowDelayedQuota(false);
-    }
-    return () => { if (timer) clearTimeout(timer); };
-  }, [gameState?.showResult, hasSpinsLeft, isMyTurn]);
-
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     const found = employees?.find(e => e.id.toLowerCase() === vipIdInput.toLowerCase());
@@ -137,25 +138,76 @@ function RemoteContent() {
     }
   };
 
-  const handleSpin = () => {
-    if (!isMyTurn || !hasSpinsLeft || isOptimisticSpinning || !loggedInVip) return;
+  const handleSpin = async () => {
+    if (!isMyTurn || !hasSpinsLeft || isOptimisticSpinning || !loggedInVip || !employees || !prizes) return;
     
     setIsOptimisticSpinning(true);
     if (navigator.vibrate) navigator.vibrate(200);
-  
+
+    // 1. Determine Current Prize Tier
+    const totalWinnersCount = winners?.length || 0;
+    let currentPrize: Prize | null = null;
+    let count = 0;
+    const sortedPrizes = [...prizes].sort((a, b) => b.rank - a.rank);
+    for (const p of sortedPrizes) {
+      count += p.quantity;
+      if (totalWinnersCount < count) {
+        currentPrize = p;
+        break;
+      }
+    }
+    if (!currentPrize) currentPrize = sortedPrizes[sortedPrizes.length - 1];
+
+    // 2. Pick Winner (Centralized Logic)
+    const wonIds = new Set(winners?.map(w => w.employeeId) || []);
+    const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
+    
+    const whitelist = currentPrize.eligibleEmployeeIds || [];
+    let eligiblePool = availablePool;
+    if (whitelist.length > 0) {
+      eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
+    }
+
+    if (eligiblePool.length === 0) {
+      setIsOptimisticSpinning(false);
+      return;
+    }
+
+    // Attempt AI selection for "fairness"
+    let selectedWinnerId: string;
+    try {
+      const aiResult = await selectWinner({ employees: eligiblePool });
+      selectedWinnerId = aiResult.winnerId && eligiblePool.some(e => e.id === aiResult.winnerId)
+        ? aiResult.winnerId 
+        : eligiblePool[Math.floor(Math.random() * eligiblePool.length)].id;
+    } catch (e) {
+      selectedWinnerId = eligiblePool[Math.floor(Math.random() * eligiblePool.length)].id;
+    }
+
+    // 3. Update Global State (Sync Point)
+    // First, start spinning on all screens
+    updateDocumentNonBlocking(gameStateRef, {
+      isSpinning: true,
+      showResult: false,
+      triggerBy: loggedInVip.name,
+      lastUpdate: Date.now(),
+      currentWinnerId: '', // Infinite spin phase
+    });
+
+    // Update VIP Quota
     setDocumentNonBlocking(doc(db, 'vipUsage', loggedInVip.id), {
       id: loggedInVip.id,
       spinCount: (vipUsage?.spinCount || 0) + 1,
       maxSpins: vipUsage?.maxSpins || 0
     }, { merge: true });
 
-    updateDocumentNonBlocking(gameStateRef, {
-      isSpinning: true,
-      showResult: false,
-      triggerBy: loggedInVip.name,
-      lastUpdate: Date.now(),
-      currentWinnerId: '',
-    });
+    // After a delay to allow for infinite spin tension, set the actual winner
+    setTimeout(() => {
+      updateDocumentNonBlocking(gameStateRef, {
+        currentWinnerId: selectedWinnerId,
+        lastUpdate: Date.now(),
+      });
+    }, 2500);
   };
 
   const handleContinue = () => {
@@ -177,7 +229,6 @@ function RemoteContent() {
             <Crown className="w-10 h-10 text-primary" />
           </div>
           <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter mb-2">VVIP Remote</h1>
-          <p className="text-muted-foreground text-[10px] uppercase tracking-widest mb-10 font-bold opacity-60">Authenticate Control</p>
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="relative">
               <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-primary/40" />
@@ -298,7 +349,7 @@ function RemoteContent() {
               </div>
               <div className="text-primary text-4xl font-black italic uppercase animate-pulse">Spinning...</div>
             </motion.div>
-          ) : (!hasSpinsLeft || showDelayedQuota) ? (
+          ) : (!hasSpinsLeft) ? (
             <motion.div key="quota" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center p-12 bg-secondary/10 backdrop-blur-2xl rounded-[3rem] border-2 border-secondary/20 flex flex-col items-center w-full shadow-[0_0_50px_rgba(255,215,0,0.1)]">
                <CheckCircle className="w-16 h-16 text-secondary mb-6" />
                <h2 className="text-2xl font-black text-white uppercase italic mb-2 tracking-tighter">Session Complete</h2>

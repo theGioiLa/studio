@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -156,7 +157,6 @@ export default function DisplayPage() {
   const [countdown, setCountdown] = useState(0);
   const [capturedWinner, setCapturedWinner] = useState<Employee | null>(null);
   
-  const processingLockRef = useRef(false);
   const winnerDialogTriggeredRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -183,6 +183,7 @@ export default function DisplayPage() {
         triggerBy: '',
         currentWinnerId: '',
         mode: 'live',
+        activeVip: null,
         lastUpdate: Date.now()
       }, { merge: true });
     }
@@ -211,11 +212,6 @@ export default function DisplayPage() {
     return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
 
-  /** 
-   * Official Sorting Logic:
-   * 1. Priority by Prize Rank (1 is highest)
-   * 2. Within same rank, sort by timestamp (earliest first)
-   */
   const sortedWinners = useMemo(() => {
     if (!winners) return [];
     return [...winners].sort((a, b) => {
@@ -225,59 +221,6 @@ export default function DisplayPage() {
       return (a.timestamp || 0) - (b.timestamp || 0);
     });
   }, [winners]);
-
-  const handlePickWinner = useCallback(async () => {
-    if (!employees || !currentPrizeTier || processingLockRef.current) return;
-    
-    if (gameState?.currentWinnerId) {
-      processingLockRef.current = true;
-      return;
-    }
-
-    processingLockRef.current = true;
-
-    const wonIds = new Set(winners?.map(w => w.employeeId) || []);
-    const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
-    
-    if (availablePool.length === 0) {
-      toast({ variant: "destructive", title: "End of Pool", description: "No available employees left to spin." });
-      updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
-      processingLockRef.current = false;
-      return;
-    }
-
-    const whitelist = currentPrizeTier.eligibleEmployeeIds || [];
-    let eligiblePool = availablePool;
-
-    if (whitelist.length > 0) {
-      eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
-      
-      if (eligiblePool.length === 0) {
-        toast({ 
-          variant: "destructive", 
-          title: "Whitelist Violation", 
-          description: `No eligible participants left for ${currentPrizeTier.name}. Please check Whitelist in Admin.` 
-        });
-        updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
-        processingLockRef.current = false;
-        return;
-      }
-    }
-
-    const randomIndex = Math.floor(Math.random() * eligiblePool.length);
-    const selectedWinnerId = eligiblePool[randomIndex].id;
-
-    updateDocumentNonBlocking(gameStateRef, { 
-      currentWinnerId: selectedWinnerId, 
-      lastUpdate: Date.now() 
-    });
-  }, [employees, currentPrizeTier, gameStateRef, winners, gameState?.currentWinnerId, toast]);
-
-  useEffect(() => {
-    if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
-      handlePickWinner();
-    }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, handlePickWinner]);
 
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== gameState.currentWinnerId) {
@@ -289,6 +232,7 @@ export default function DisplayPage() {
       if (winnerId && winnerData) {
         setCapturedWinner(winnerData);
         
+        // Only one display needs to do this, but setDoc with merge is idempotent
         const winnerHistoryRef = doc(db, 'winners', winnerId);
         setDocumentNonBlocking(winnerHistoryRef, {
           id: winnerId,
@@ -340,7 +284,6 @@ export default function DisplayPage() {
     
     setShowWinnerDialog(false);
     setCapturedWinner(null);
-    processingLockRef.current = false;
     winnerDialogTriggeredRef.current = null;
   };
 
@@ -362,6 +305,7 @@ export default function DisplayPage() {
         triggerBy: '',
         currentWinnerId: '',
         mode: 'live',
+        activeVip: null,
         lastUpdate: Date.now()
       }, { merge: true });
 
@@ -492,7 +436,7 @@ export default function DisplayPage() {
         </aside>
       </main>
 
-      {/* Winner Reveal Dialog - Optimized for impactful presentation */}
+      {/* Winner Reveal Dialog */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-[#2D001C] border-[#FBAE17]/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-sm p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
           <DialogHeader className="p-4 border-b border-white/5 bg-[#4A002E]">
@@ -507,7 +451,6 @@ export default function DisplayPage() {
             </div>
 
             <div className="flex flex-col items-center w-full">
-                {/* Winner Photo - Rounded with magenta glow */}
                 <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-[#ED008C]/40 shadow-[0_0_30px_rgba(237,0,140,0.3)] mb-4">
                   {capturedWinner && (
                     <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
@@ -515,7 +458,6 @@ export default function DisplayPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-[#ED008C]/20 to-transparent" />
                 </div>
                 
-                {/* Winner Identity */}
                 <motion.div 
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -531,7 +473,6 @@ export default function DisplayPage() {
                   </div>
                 </motion.div>
 
-                {/* Prize Badge - Scaled down and positioned below winner info */}
                 {currentPrizeTier && (
                   <div className="relative group mb-8">
                     <div className="absolute inset-0 bg-[#FBAE17] blur-2xl opacity-20 group-hover:opacity-40 transition-opacity" />
@@ -590,7 +531,7 @@ export default function DisplayPage() {
                  className="pt-12 border-t border-white/10"
                >
                  <h2 className="text-white font-black italic text-4xl leading-tight drop-shadow-2xl tracking-tighter">
-                   "Congratulations to <span className="text-secondary glow-gold">all winners!</span> Thank you to the Board of Directors and everyone for joining MytelPay in 2025. Looking forward to an even more amazing 2026!"
+                   "Congratulations to <span className="text-secondary glow-gold">all winners!</span> Thank you to the Board of Directors and everyone for joining MytelPay in 2025."
                  </h2>
                </motion.div>
             </div>
