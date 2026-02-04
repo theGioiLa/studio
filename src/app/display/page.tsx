@@ -82,6 +82,31 @@ interface Prize {
   eligibleEmployeeIds?: string[];
 }
 
+interface Winner {
+  id: string;
+  employeeId: string;
+  name: string;
+  imageUrl: string;
+  title: string;
+  department: string;
+  timestamp: number;
+  prizeId: string;
+  prizeName: string;
+  prizeIcon: string;
+  prizeValue: number;
+  prizeRank: number;
+}
+
+interface GameState {
+  isSpinning: boolean;
+  showResult: boolean;
+  triggerBy: string;
+  currentWinnerId: string;
+  mode: string;
+  activeVip: string | null;
+  lastUpdate: number;
+}
+
 export default function DisplayPage() {
   const db = useFirestore();
   const auth = useAuth();
@@ -102,10 +127,10 @@ export default function DisplayPage() {
   const prizesRef = useMemoFirebase(() => query(collection(db, 'prizes'), orderBy('rank', 'desc')), [db]);
   const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'asc')), [db]);
 
-  const { data: gameState } = useDoc(gameStateRef);
+  const { data: gameState } = useDoc<GameState>(gameStateRef);
   const { data: employees } = useCollection<Employee>(employeesRef);
   const { data: prizes } = useCollection<Prize>(prizesRef);
-  const { data: winners } = useCollection(winnersQuery);
+  const { data: winners } = useCollection<Winner>(winnersQuery);
 
   const totalWinnersCount = winners?.length || 0;
   const totalParticipantsCount = employees?.length || 0;
@@ -115,6 +140,7 @@ export default function DisplayPage() {
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
     let count = 0;
+    // Sort bottom-up: Higher Rank (e.g. 5) to Lower Rank (e.g. 1)
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
@@ -122,16 +148,6 @@ export default function DisplayPage() {
     }
     return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
-
-  const sortedWinners = useMemo(() => {
-    if (!winners) return [];
-    return [...winners].sort((a, b) => {
-      const rankA = a.prizeRank ?? 999;
-      const rankB = b.prizeRank ?? 999;
-      if (rankA !== rankB) return rankA - rankB;
-      return (a.timestamp || 0) - (b.timestamp || 0);
-    });
-  }, [winners]);
 
   const handleSpinFinish = useCallback(() => {
     const spinKey = `${gameState?.currentWinnerId}-${gameState?.lastUpdate}`;
@@ -143,6 +159,7 @@ export default function DisplayPage() {
 
       if (winnerId && winnerData) {
         setCapturedWinner(winnerData);
+        // Persist winner data
         setDocumentNonBlocking(doc(db, 'winners', winnerId), {
           id: winnerId,
           employeeId: winnerId,
@@ -191,11 +208,24 @@ export default function DisplayPage() {
     try {
       const winnersSnap = await getDocs(collection(db, 'winners'));
       winnersSnap.forEach((d) => deleteDocumentNonBlocking(doc(db, 'winners', d.id)));
+      
       const employeesSnap = await getDocs(collection(db, 'employees'));
       employeesSnap.forEach((d) => updateDocumentNonBlocking(doc(db, 'employees', d.id), { status: 'available' }));
+      
       const usageSnap = await getDocs(collection(db, 'vipUsage'));
       usageSnap.forEach((d) => deleteDocumentNonBlocking(doc(db, 'vipUsage', d.id)));
-      setDocumentNonBlocking(gameStateRef, { isSpinning: false, showResult: false, triggerBy: '', currentWinnerId: '', mode: 'live', activeVip: null, lastUpdate: Date.now() }, { merge: true });
+      
+      setDocumentNonBlocking(gameStateRef, { 
+        isSpinning: false, 
+        showResult: false, 
+        triggerBy: '', 
+        currentWinnerId: '', 
+        mode: 'live', 
+        activeVip: null, 
+        lastUpdate: Date.now() 
+      }, { merge: true });
+      
+      winnerDialogTriggeredRef.current = null;
       toast({ title: "Session Reset Successful" });
     } catch (err) {
       toast({ variant: "destructive", title: "Reset Failed" });
@@ -239,8 +269,8 @@ export default function DisplayPage() {
           <div className="flex items-center gap-3">
             <Users className="w-5 h-5 text-primary" />
             <div>
-              <p className="text-[9px] font-black uppercase text-white/30 tracking-widest">Total Winners</p>
-              <p className="text-sm font-black text-white italic">{totalWinnersCount} <span className="text-white/20">/</span> {totalParticipantsCount}</p>
+              <p className="text-[9px] font-black uppercase text-white/30 tracking-widest">Total Participants</p>
+              <p className="text-sm font-black text-white italic">{totalParticipantsCount}</p>
             </div>
           </div>
         </div>
@@ -272,30 +302,36 @@ export default function DisplayPage() {
           />
         </section>
         <aside className="w-[420px] border-l border-white/5 bg-black/60 backdrop-blur-3xl flex flex-col">
-          <div className="p-8 border-b border-white/5 bg-black/40"><h2 className="text-xl font-black italic uppercase text-gold flex items-center gap-3"><Trophy className="w-6 h-6 text-secondary" /> Hall of Fame</h2></div>
-          <div className="flex-1 overflow-y-auto p-6"><SidebarWinners winners={sortedWinners} /></div>
+          <div className="p-8 border-b border-white/5 bg-black/40">
+            <h2 className="text-xl font-black italic uppercase text-secondary flex items-center gap-3">
+              <Trophy className="w-6 h-6" /> Hall of Fame
+            </h2>
+          </div>
+          <div className="flex-1 overflow-y-auto p-6">
+            <SidebarWinners winners={winners || []} />
+          </div>
         </aside>
       </main>
 
       <Dialog open={showWinnerDialog} onOpenChange={(open) => !open && closeWinnerDialog()}>
-        <DialogContent className="bg-[#2D001C] border-[#FBAE17]/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-sm p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
+        <DialogContent className="bg-[#2D001C] border-secondary/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-sm p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
           <DialogHeader className="p-4 border-b border-white/5 bg-[#4A002E]">
             <DialogTitle className="text-xl font-black italic uppercase text-white text-center">WINNER REVEALED!</DialogTitle>
           </DialogHeader>
           <div className="relative p-6 flex flex-col items-center">
             {currentPrizeTier && (
-              <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter mb-8 w-full h-14">
-                <span className="text-xl italic">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
+              <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter mb-8 w-full h-12 shadow-xl">
+                <span className="text-lg italic">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
               </div>
             )}
-            <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-[#ED008C]/40 mb-4 shadow-2xl">
+            <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-primary/40 mb-4 shadow-2xl">
               {capturedWinner && <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />}
             </div>
-            <div className="flex items-center gap-2 mb-2">
-              <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic text-center drop-shadow-[0_0_10px_rgba(251,174,23,0.4)]">{capturedWinner?.name}</h2>
+            <div className="flex flex-col items-center gap-1 mb-6">
+              <h2 className="text-2xl font-black text-secondary uppercase italic text-center drop-shadow-[0_0_10px_rgba(251,174,23,0.4)]">{capturedWinner?.name}</h2>
+              <div className="text-[9px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-1.5 rounded-full border border-white/10">{capturedWinner?.department}</div>
             </div>
-            <div className="text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-2 rounded-full border border-white/10 mb-6">{capturedWinner?.department} • {capturedWinner?.title}</div>
-            <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-14 text-sm text-white font-black bg-[#ED008C] uppercase italic tracking-widest rounded-2xl border-b-4 border-black/20 active:translate-y-0.5 glow-pink">
+            <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-14 text-sm text-white font-black bg-primary uppercase italic tracking-widest rounded-2xl border-b-4 border-black/20 active:translate-y-0.5 glow-pink">
               {countdown > 0 ? <><Clock className="w-4 h-4 animate-spin mr-2" /> {countdown}S</> : "CONTINUE CELEBRATION"}
             </Button>
           </div>

@@ -2,8 +2,6 @@
 'use client';
 
 import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
 import { 
   useFirestore, 
   useDoc, 
@@ -20,6 +18,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Crown, Loader2, Sparkles, Key, ChevronRight, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import Image from 'next/image';
 
 interface GameState {
   isSpinning: boolean;
@@ -95,7 +94,6 @@ function RemoteContent() {
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
 
-  // Synchronize optimistic state with Firestore
   useEffect(() => {
     if (!gameState?.isSpinning && !gameState?.showResult) {
       setIsOptimisticSpinning(false);
@@ -108,7 +106,6 @@ function RemoteContent() {
     }
   }, [gameState?.isSpinning, gameState?.showResult]);
 
-  // Handle Countdown for Continue button
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (gameState?.showResult && countdown > 0) {
@@ -146,7 +143,7 @@ function RemoteContent() {
     setIsOptimisticSpinning(true);
     if (navigator.vibrate) navigator.vibrate(200);
 
-    // 1. Determine Current Prize Tier based on total winners
+    // 1. Determine Current Prize Tier (Sync with Display logic)
     const totalWinnersCount = winners?.length || 0;
     let currentPrize: Prize | null = null;
     let count = 0;
@@ -160,9 +157,9 @@ function RemoteContent() {
     }
     if (!currentPrize) currentPrize = sortedPrizes[sortedPrizes.length - 1];
 
-    // 2. Pick Winner Randomly (NO AI)
-    const wonIds = new Set(winners?.map(w => w.employeeId) || []);
-    const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
+    // 2. Pick Winner Randomly within Whitelist
+    const alreadyWonIds = new Set(winners?.map(w => w.employeeId) || []);
+    const availablePool = employees.filter(e => e.status === 'available' && !alreadyWonIds.has(e.id));
     
     const whitelist = currentPrize.eligibleEmployeeIds || [];
     let eligiblePool = availablePool;
@@ -171,11 +168,14 @@ function RemoteContent() {
     }
 
     if (eligiblePool.length === 0) {
-      setIsOptimisticSpinning(false);
-      return;
+      // Fallback: If whitelist is exhausted but availablePool still has people (sanity check)
+      if (availablePool.length > 0) eligiblePool = availablePool;
+      else {
+        setIsOptimisticSpinning(false);
+        return;
+      }
     }
 
-    // Pure Random Selection
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
