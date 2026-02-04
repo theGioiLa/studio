@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useCallback, useState, useMemo, useRef } from 'react';
@@ -21,7 +20,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, PartyPopper, Star } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +36,7 @@ import {
   DialogContent,
   DialogTitle,
   DialogHeader,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 
@@ -114,6 +114,7 @@ export default function DisplayPage() {
   const { toast } = useToast();
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
+  const [showSummaryDialog, setShowSummaryDialog] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [capturedWinner, setCapturedWinner] = useState<Employee | null>(null);
   const winnerDialogTriggeredRef = useRef<string | null>(null);
@@ -136,12 +137,11 @@ export default function DisplayPage() {
   const totalParticipantsCount = employees?.length || 0;
   
   const totalAwardCapacity = useMemo(() => prizes?.reduce((acc, p) => acc + (p.quantity || 0), 0) || 0, [prizes]);
+  const isCampaignFinished = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
 
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
-    
     let count = 0;
-    // Sort Rank Descending to follow remote logic (5 -> 4 -> 3 -> 2 -> 1)
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
@@ -226,6 +226,7 @@ export default function DisplayPage() {
       }, { merge: true });
       
       winnerDialogTriggeredRef.current = null;
+      setShowSummaryDialog(false);
       toast({ title: "Session Reset Successful" });
     } catch (err) {
       toast({ variant: "destructive", title: "Reset Failed" });
@@ -276,6 +277,14 @@ export default function DisplayPage() {
         </div>
 
         <div className="flex items-center gap-4">
+          {isCampaignFinished && (
+            <Button 
+              onClick={() => setShowSummaryDialog(true)}
+              className="bg-secondary text-black font-black uppercase italic tracking-widest px-6 h-10 glow-gold"
+            >
+              <Star className="w-4 h-4 mr-2" /> Grand Finale
+            </Button>
+          )}
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="outline" size="sm" disabled={isResetting} className="border-primary/20 text-[10px] font-bold uppercase h-10"><RefreshCcw className={`w-3 h-3 mr-2 ${isResetting ? 'animate-spin' : ''}`} />Reset</Button>
@@ -313,6 +322,7 @@ export default function DisplayPage() {
         </aside>
       </main>
 
+      {/* Winner Reveal Dialog */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => !open && closeWinnerDialog()}>
         <DialogContent className="bg-[#2D001C] border-secondary/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-sm p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
           <DialogHeader className="p-4 border-b border-white/5 bg-[#4A002E]">
@@ -321,7 +331,7 @@ export default function DisplayPage() {
           <div className="relative p-6 flex flex-col items-center">
             {currentPrizeTier && (
               <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter mb-8 w-full h-12 shadow-xl">
-                <span className="text-lg italic">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
+                <span className="text-lg italic">{currentPrizeTier.icon} {(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
               </div>
             )}
             
@@ -352,7 +362,47 @@ export default function DisplayPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Campaign Finished Summary Dialog */}
+      <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
+        <DialogContent className="bg-card border-secondary/40 max-w-4xl p-0 overflow-hidden rounded-[3rem] z-[100]">
+          <DialogHeader className="p-10 border-b border-white/5 bg-primary/10">
+            <div className="flex items-center justify-center gap-4 mb-4">
+              <PartyPopper className="w-12 h-12 text-secondary animate-bounce" />
+              <DialogTitle className="text-4xl font-black italic uppercase text-white tracking-tighter">Grand Finale</DialogTitle>
+              <PartyPopper className="w-12 h-12 text-secondary animate-bounce" />
+            </div>
+            <DialogDescription className="text-center text-white/60 font-bold uppercase tracking-[0.3em] text-xs">
+              MytelPay Lucky Spin 2025 • Celebrating Our Champions
+            </DialogDescription>
+          </DialogHeader>
+          <div className="p-10 max-h-[60vh] overflow-y-auto">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[...winners].sort((a, b) => (a.prizeRank || 999) - (b.prizeRank || 999)).map((winner, idx) => (
+                <div key={winner.id} className="flex items-center gap-4 p-4 bg-white/5 rounded-2xl border border-white/5">
+                   <div className="w-16 h-16 rounded-xl overflow-hidden border border-primary/30 relative">
+                     <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
+                     <div className="absolute top-0 left-0 bg-secondary text-black text-[10px] font-black px-1.5 py-0.5 rounded-br-lg">{winner.prizeIcon}</div>
+                   </div>
+                   <div className="flex-1 overflow-hidden">
+                     <div className="text-sm font-black text-white italic truncate uppercase">{winner.name}</div>
+                     <div className="text-[10px] text-white/40 font-bold uppercase truncate">{winner.department}</div>
+                     <div className="text-[9px] text-secondary font-black uppercase mt-1 italic">{winner.prizeName}</div>
+                   </div>
+                   <div className="text-primary font-black italic text-xl">#{idx + 1}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="p-10 bg-black/40 text-center border-t border-white/5">
+            <h3 className="text-2xl font-black text-white italic uppercase tracking-tighter mb-2">Thank you for joining us!</h3>
+            <p className="text-white/40 text-xs font-bold uppercase tracking-[0.2em]">PAY IT YOUR WAY • MYTELPAY 2025</p>
+            <Button onClick={() => setShowSummaryDialog(false)} className="mt-8 px-12 h-14 bg-primary font-black uppercase italic tracking-widest rounded-2xl glow-pink">
+              Close Summary
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
-

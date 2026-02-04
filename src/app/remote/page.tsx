@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, Suspense, useMemo, useState, useRef } from 'react';
@@ -15,7 +14,7 @@ import {
 } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, Crown, Loader2, Sparkles, Key, ChevronRight, Clock } from 'lucide-react';
+import { Trophy, Crown, Loader2, Sparkles, Key, ChevronRight, Clock, PartyPopper } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
@@ -91,6 +90,10 @@ function RemoteContent() {
   
   const { data: winnerData } = useDoc<Employee>(currentWinnerRef);
 
+  const totalWinnersCount = winners?.length || 0;
+  const totalAwardCapacity = prizes?.reduce((acc, p) => acc + (p.quantity || 0), 0) || 0;
+  const isCampaignFinished = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
+
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
 
@@ -138,19 +141,15 @@ function RemoteContent() {
   };
 
   const handleSpin = () => {
-    if (!isMyTurn || !hasSpinsLeft || isOptimisticSpinning || !loggedInVip || !employees || !prizes) return;
+    if (!isMyTurn || !hasSpinsLeft || isOptimisticSpinning || !loggedInVip || !employees || !prizes || isCampaignFinished) return;
     
     setIsOptimisticSpinning(true);
     if (navigator.vibrate) navigator.vibrate(200);
 
-    // 1. Determine Current Prize Tier STRICTOR LOGIC
-    const totalWinnersCount = winners?.length || 0;
+    // 1. Determine Current Prize Tier (Honor first, then 1st)
     let currentPrize: Prize | null = null;
     let accumulatedQuantity = 0;
-    
-    // Sort Rank Descending: 5 (Honor), 4, 3, 2, 1 (Grand)
     const sortedPrizes = [...prizes].sort((a, b) => b.rank - a.rank);
-    
     for (const p of sortedPrizes) {
       accumulatedQuantity += p.quantity;
       if (totalWinnersCount < accumulatedQuantity) {
@@ -158,27 +157,16 @@ function RemoteContent() {
         break;
       }
     }
-    
-    // Safety fallback to the last valid prize tier
     if (!currentPrize) currentPrize = sortedPrizes[sortedPrizes.length - 1];
 
-    // 2. Filter Pool based on Whitelist
-    const alreadyWonIds = new Set(winners?.map(w => w.employeeId) || []);
+    // 2. Filter Pool
+    const alreadyWonIds = new Set(winners?.map((w: any) => w.employeeId) || []);
     const availablePool = employees.filter(e => e.status === 'available' && !alreadyWonIds.has(e.id));
-    
     const whitelist = currentPrize.eligibleEmployeeIds || [];
     let eligiblePool = availablePool;
-    
-    // Strictly filter by whitelist if provided
     if (whitelist.length > 0) {
       const filtered = availablePool.filter(e => whitelist.includes(e.id));
-      if (filtered.length > 0) {
-        eligiblePool = filtered;
-      } else {
-        // Fallback: If whitelist is empty or all members in it already won, 
-        // we might have a configuration error. We still pick from availablePool.
-        eligiblePool = availablePool;
-      }
+      if (filtered.length > 0) eligiblePool = filtered;
     }
 
     if (eligiblePool.length === 0) {
@@ -199,7 +187,6 @@ function RemoteContent() {
       currentWinnerId: selectedWinnerId,
     });
 
-    // Update VIP Quota
     setDocumentNonBlocking(doc(db, 'vipUsage', loggedInVip.id), {
       id: loggedInVip.id,
       spinCount: (vipUsage?.spinCount || 0) + 1,
@@ -256,17 +243,27 @@ function RemoteContent() {
           <span className="text-secondary font-black uppercase tracking-widest text-[11px]">{loggedInVip.role}</span>
         </div>
         <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter leading-tight px-4">{loggedInVip.name}</h1>
-        <div className="mt-4 flex items-center gap-4">
-          <div className="px-4 py-1.5 bg-white/5 rounded-full border border-white/10">
-            <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Remaining Spins: </span>
-            <span className="text-secondary font-black ml-2">{Math.max(0, (vipUsage?.maxSpins || 0) - (vipUsage?.spinCount || 0))}</span>
+        {!isCampaignFinished && (
+          <div className="mt-4 flex items-center gap-4">
+            <div className="px-4 py-1.5 bg-white/5 rounded-full border border-white/10">
+              <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Remaining Spins: </span>
+              <span className="text-secondary font-black ml-2">{Math.max(0, (vipUsage?.maxSpins || 0) - (vipUsage?.spinCount || 0))}</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md relative z-10 px-4">
         <AnimatePresence mode="wait">
-          {!isMyTurn ? (
+          {isCampaignFinished ? (
+            <motion.div key="finished" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center p-10 bg-secondary/10 rounded-[3rem] border-2 border-secondary/20 flex flex-col items-center w-full backdrop-blur-3xl">
+               <PartyPopper className="w-20 h-20 text-secondary mb-6" />
+               <h2 className="text-3xl font-black text-white uppercase italic mb-4">Campaign Kết thúc</h2>
+               <p className="text-white/60 text-sm font-bold uppercase tracking-widest leading-relaxed">
+                 Cảm ơn VIP {loggedInVip.name} đã tham gia quay thưởng và đồng hành cùng sự kiện.
+               </p>
+            </motion.div>
+          ) : !isMyTurn ? (
             <motion.div key="wait" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-white/5 backdrop-blur-2xl rounded-[3rem] border-2 border-primary/20 flex flex-col items-center w-full">
                <Loader2 className="w-16 h-16 text-primary/40 mb-6 animate-spin" />
                <h2 className="text-2xl font-black text-white uppercase italic mb-2">Locked</h2>
@@ -336,4 +333,3 @@ export default function RemotePage() {
     </Suspense>
   );
 }
-
