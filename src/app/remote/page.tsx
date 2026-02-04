@@ -20,7 +20,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Crown, Loader2, Sparkles, Key, ChevronRight, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { selectWinner } from '@/ai/flows/automated-winner-selection';
 
 interface GameState {
   isSpinning: boolean;
@@ -141,13 +140,13 @@ function RemoteContent() {
     }
   };
 
-  const handleSpin = async () => {
+  const handleSpin = () => {
     if (!isMyTurn || !hasSpinsLeft || isOptimisticSpinning || !loggedInVip || !employees || !prizes) return;
     
     setIsOptimisticSpinning(true);
     if (navigator.vibrate) navigator.vibrate(200);
 
-    // 1. Determine Current Prize Tier
+    // 1. Determine Current Prize Tier based on total winners
     const totalWinnersCount = winners?.length || 0;
     let currentPrize: Prize | null = null;
     let count = 0;
@@ -161,7 +160,7 @@ function RemoteContent() {
     }
     if (!currentPrize) currentPrize = sortedPrizes[sortedPrizes.length - 1];
 
-    // 2. Pick Winner
+    // 2. Pick Winner Randomly (NO AI)
     const wonIds = new Set(winners?.map(w => w.employeeId) || []);
     const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
     
@@ -176,15 +175,9 @@ function RemoteContent() {
       return;
     }
 
-    let selectedWinnerId: string;
-    try {
-      const aiResult = await selectWinner({ employees: eligiblePool });
-      selectedWinnerId = aiResult.winnerId && eligiblePool.some(e => e.id === aiResult.winnerId)
-        ? aiResult.winnerId 
-        : eligiblePool[Math.floor(Math.random() * eligiblePool.length)].id;
-    } catch (e) {
-      selectedWinnerId = eligiblePool[Math.floor(Math.random() * eligiblePool.length)].id;
-    }
+    // Pure Random Selection
+    const randomIndex = Math.floor(Math.random() * eligiblePool.length);
+    const selectedWinnerId = eligiblePool[randomIndex].id;
 
     // 3. Update Global State
     updateDocumentNonBlocking(gameStateRef, {
