@@ -140,9 +140,8 @@ export default function DisplayPage() {
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
     
-    // Calculate current tier based on total winners
     let count = 0;
-    // Sort by rank descending (Rank 5, 4, 3, 2, 1) to award smaller prizes first
+    // Sort Rank Descending to follow remote logic (5 -> 4 -> 3 -> 2 -> 1)
     const sorted = [...prizes].sort((a, b) => b.rank - a.rank);
     for (const p of sorted) {
       count += p.quantity;
@@ -320,16 +319,12 @@ export default function DisplayPage() {
             <DialogTitle className="text-xl font-black italic uppercase text-white text-center">WINNER REVEALED!</DialogTitle>
           </DialogHeader>
           <div className="relative p-6 flex flex-col items-center">
-            {/* Block 2: Prize info (on top) */}
             {currentPrizeTier && (
               <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-secondary text-black rounded-full font-black uppercase tracking-tighter mb-8 w-full h-12 shadow-xl">
-                <span className="text-2xl">{currentPrizeTier.icon || '🎁'}</span>
-                <div className="w-px h-6 bg-black/20" />
                 <span className="text-lg italic">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
               </div>
             )}
             
-            {/* Block 1: Winner profile */}
             <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-primary/40 mb-4 shadow-2xl">
               {capturedWinner && (
                 <Image 
@@ -360,3 +355,4 @@ export default function DisplayPage() {
     </div>
   );
 }
+

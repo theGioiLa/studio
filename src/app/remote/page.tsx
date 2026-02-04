@@ -143,43 +143,54 @@ function RemoteContent() {
     setIsOptimisticSpinning(true);
     if (navigator.vibrate) navigator.vibrate(200);
 
-    // 1. Determine Current Prize Tier (Sync with Display logic)
+    // 1. Determine Current Prize Tier STRICTOR LOGIC
     const totalWinnersCount = winners?.length || 0;
     let currentPrize: Prize | null = null;
-    let count = 0;
+    let accumulatedQuantity = 0;
+    
+    // Sort Rank Descending: 5 (Honor), 4, 3, 2, 1 (Grand)
     const sortedPrizes = [...prizes].sort((a, b) => b.rank - a.rank);
+    
     for (const p of sortedPrizes) {
-      count += p.quantity;
-      if (totalWinnersCount < count) {
+      accumulatedQuantity += p.quantity;
+      if (totalWinnersCount < accumulatedQuantity) {
         currentPrize = p;
         break;
       }
     }
+    
+    // Safety fallback to the last valid prize tier
     if (!currentPrize) currentPrize = sortedPrizes[sortedPrizes.length - 1];
 
-    // 2. Pick Winner Randomly within Whitelist
+    // 2. Filter Pool based on Whitelist
     const alreadyWonIds = new Set(winners?.map(w => w.employeeId) || []);
     const availablePool = employees.filter(e => e.status === 'available' && !alreadyWonIds.has(e.id));
     
     const whitelist = currentPrize.eligibleEmployeeIds || [];
     let eligiblePool = availablePool;
+    
+    // Strictly filter by whitelist if provided
     if (whitelist.length > 0) {
-      eligiblePool = availablePool.filter(e => whitelist.includes(e.id));
-    }
-
-    if (eligiblePool.length === 0) {
-      // Fallback: If whitelist is exhausted but availablePool still has people (sanity check)
-      if (availablePool.length > 0) eligiblePool = availablePool;
-      else {
-        setIsOptimisticSpinning(false);
-        return;
+      const filtered = availablePool.filter(e => whitelist.includes(e.id));
+      if (filtered.length > 0) {
+        eligiblePool = filtered;
+      } else {
+        // Fallback: If whitelist is empty or all members in it already won, 
+        // we might have a configuration error. We still pick from availablePool.
+        eligiblePool = availablePool;
       }
     }
 
+    if (eligiblePool.length === 0) {
+      setIsOptimisticSpinning(false);
+      return;
+    }
+
+    // 3. Select Winner
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
-    // 3. Update Global State
+    // 4. Atomic Updates
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
       showResult: false,
@@ -325,3 +336,4 @@ export default function RemotePage() {
     </Suspense>
   );
 }
+
