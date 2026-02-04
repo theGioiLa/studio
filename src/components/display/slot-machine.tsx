@@ -70,10 +70,8 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
   
   const itemWidth = 280; // 260px width + 20px gap
   
-  // Render enough items for a smooth loop
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    // Ensure we have enough items to handle the long deceleration slide
     const multiplier = Math.max(15, Math.ceil(4000 / (employees.length * itemWidth)));
     return Array(multiplier).fill(employees).flat();
   }, [employees]);
@@ -84,25 +82,22 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
     if (employees.length === 0) return;
 
     if (isSpinning && winnerId) {
-      // If a new spin just started, or we haven't handled this winner yet
       if (stopInitiatedRef.current !== `${winnerId}-${lastUpdate}`) {
         setShowWinnerUI(false);
         setIsStopping(false);
         
-        // Phase 1: Rapid Linear Spin
         controls.start({
           x: [0, -fullLoopWidth],
           transition: {
             x: {
-              duration: 1.5, // Natural speed
+              duration: 1.5,
               ease: "linear",
               repeat: Infinity,
             }
           }
         });
 
-        // Phase 2: Deceleration after a fixed "tension" delay
-        const minSpinTime = 3000; // Minimum 3 seconds of spinning for drama
+        const minSpinTime = 3000;
         const elapsedSinceUpdate = Date.now() - (lastUpdate || Date.now());
         const remainingWait = Math.max(0, minSpinTime - elapsedSinceUpdate);
 
@@ -112,16 +107,15 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
           
           const winnerIndex = employees.findIndex(e => e.id === winnerId);
           if (winnerIndex !== -1) {
-            // Pick a safe set towards the middle-end of our repeated array to stop at
             const targetSetIndex = 12; 
-            const stopOffset = 140; // Center the card
+            const stopOffset = 140; 
             const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth + stopOffset );
 
             controls.start({
               x: targetX,
               transition: {
                 duration: 6.0, 
-                ease: [0.15, 0, 0.1, 1], // Very dramatic slow down
+                ease: [0.15, 0, 0.1, 1],
               }
             }).then(() => {
               setShowWinnerUI(true);
@@ -134,7 +128,6 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         return () => clearTimeout(stopTimer);
       }
     } else if (!isSpinning && !winnerId) {
-      // Idle / Reset state
       controls.stop();
       controls.set({ x: 0 });
       setShowWinnerUI(false);
@@ -148,10 +141,22 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
       style={{ contain: 'paint layout' }}
     >
-      {/* Selection indicators */}
+      {/* Selection indicators (Bars) */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
+      </div>
+
+      {/* Selection Arrows (Top & Bottom) */}
+      <div className="absolute left-1/2 top-4 -translate-x-1/2 z-30 pointer-events-none">
+        <svg width="40" height="20" viewBox="0 0 40 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 20L0 0H40L20 20Z" fill="#FBAE17" className="drop-shadow-[0_0_10px_rgba(251,174,23,0.8)]" />
+        </svg>
+      </div>
+      <div className="absolute left-1/2 bottom-4 -translate-x-1/2 z-30 pointer-events-none rotate-180">
+        <svg width="40" height="20" viewBox="0 0 40 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 20L0 0H40L20 20Z" fill="#FBAE17" className="drop-shadow-[0_0_10px_rgba(251,174,23,0.8)]" />
+        </svg>
       </div>
 
       <motion.div

@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Crown } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Crown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -68,32 +68,6 @@ function MytelPayLogo({ className }: { className?: string }) {
   );
 }
 
-function FireworksEffect() {
-  const particles = Array.from({ length: 30 });
-  return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {particles.map((_, i) => (
-        <motion.div
-          key={i}
-          initial={{ x: '50%', y: '50%', scale: 0, opacity: 0 }}
-          animate={{ 
-            x: `${Math.random() * 100}%`, 
-            y: `${Math.random() * 100}%`, 
-            scale: [0, 1.5, 1, 0], 
-            opacity: [0, 1, 0.8, 0] 
-          }}
-          transition={{ duration: 3 + Math.random() * 3, repeat: Infinity, delay: Math.random() * 5 }}
-          className="absolute w-3 h-3 rounded-full"
-          style={{ 
-            backgroundColor: i % 3 === 0 ? '#FFD700' : i % 3 === 1 ? '#ED008C' : '#FFFFFF',
-            boxShadow: `0 0 20px ${i % 3 === 0 ? '#FFD700' : i % 3 === 1 ? '#ED008C' : '#FFFFFF'}` 
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
 interface Employee {
   id: string;
   name: string;
@@ -120,7 +94,6 @@ export default function DisplayPage() {
   const { toast } = useToast();
   const [isResetting, setIsResetting] = useState(false);
   const [showWinnerDialog, setShowWinnerDialog] = useState(false);
-  const [showSummaryDialog, setShowSummaryDialog] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [capturedWinner, setCapturedWinner] = useState<Employee | null>(null);
   const winnerDialogTriggeredRef = useRef<string | null>(null);
@@ -141,10 +114,8 @@ export default function DisplayPage() {
 
   const totalWinnersCount = winners?.length || 0;
   const totalParticipantsCount = employees?.length || 0;
-  const availableCount = employees?.filter(e => e.status === 'available').length || 0;
   
   const totalAwardCapacity = useMemo(() => prizes?.reduce((acc, p) => acc + (p.quantity || 0), 0) || 0, [prizes]);
-  const isGalaComplete = totalAwardCapacity > 0 && totalWinnersCount >= totalAwardCapacity;
 
   const currentPrizeTier = useMemo(() => {
     if (!prizes || prizes.length === 0) return null;
@@ -246,13 +217,36 @@ export default function DisplayPage() {
     <div className="h-screen bg-background text-foreground flex flex-col overflow-hidden">
       <Toaster />
       <header className="px-8 py-4 flex justify-between items-center border-b border-white/5 bg-black/60 backdrop-blur-3xl z-40">
-        <div className="flex items-center gap-4 w-[300px]">
+        <div className="flex items-center gap-4">
+          <Link href="/">
+            <Button variant="ghost" size="icon" className="hover:bg-white/10">
+              <Home className="w-5 h-5 text-white/60" />
+            </Button>
+          </Link>
           <MytelPayLogo className="w-14 h-14 drop-shadow-[0_0_15px_rgba(237,0,140,0.6)]" />
           <div>
             <h1 className="text-2xl font-black text-white uppercase italic leading-none">MytelPay Gala</h1>
-            <p className="text-secondary font-bold tracking-[0.4em] uppercase text-[10px] mt-1">Ready to Spin</p>
+            <p className="text-secondary font-bold tracking-[0.4em] uppercase text-[10px] mt-1">Live Awards</p>
           </div>
         </div>
+
+        <div className="flex items-center gap-12">
+          <div className="flex items-center gap-3">
+            <Trophy className="w-5 h-5 text-secondary" />
+            <div>
+              <p className="text-[9px] font-black uppercase text-white/30 tracking-widest">Prizes Awarded</p>
+              <p className="text-sm font-black text-white italic">{totalWinnersCount} <span className="text-white/20">/</span> {totalAwardCapacity}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Users className="w-5 h-5 text-primary" />
+            <div>
+              <p className="text-[9px] font-black uppercase text-white/30 tracking-widest">Total Winners</p>
+              <p className="text-sm font-black text-white italic">{totalWinnersCount} <span className="text-white/20">/</span> {totalParticipantsCount}</p>
+            </div>
+          </div>
+        </div>
+
         <div className="flex items-center gap-4">
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -301,9 +295,9 @@ export default function DisplayPage() {
             <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-[#ED008C]/40 mb-4 shadow-2xl">
               {capturedWinner && <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />}
             </div>
-            <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic mb-2">{capturedWinner?.name}</h2>
-            <div className="text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-2 rounded-full border border-white/10">{capturedWinner?.department} • {capturedWinner?.title}</div>
-            <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full mt-8 h-14 text-sm text-white font-black bg-[#ED008C] uppercase italic tracking-widest rounded-2xl border-b-4 border-black/20 active:translate-y-0.5">
+            <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic mb-2 text-center">{capturedWinner?.name}</h2>
+            <div className="text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-2 rounded-full border border-white/10 mb-6">{capturedWinner?.department} • {capturedWinner?.title}</div>
+            <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-14 text-sm text-white font-black bg-[#ED008C] uppercase italic tracking-widest rounded-2xl border-b-4 border-black/20 active:translate-y-0.5">
               {countdown > 0 ? <><Clock className="w-4 h-4 animate-spin mr-2" /> {countdown}S</> : "CONTINUE CELEBRATION"}
             </Button>
           </div>
