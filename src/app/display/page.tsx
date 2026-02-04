@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Sparkles, AlertTriangle } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -40,28 +40,38 @@ import {
   DialogTitle,
   DialogDescription,
   DialogHeader,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { motion } from 'framer-motion';
 
+/**
+ * Official MytelPay Logo Component
+ * Refined to match the brand image: magenta background, white 'm', and arcs of dots.
+ */
 function MytelPayLogo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 100 100" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="100" height="100" rx="35" fill="currentColor" />
-      <path d="M30 65V48C30 42 34 38 39 38C44 38 47 41 49 45C51 41 54 38 59 38C64 38 68 42 68 48V65" stroke="white" strokeWidth="8" strokeLinecap="round" />
-      {/* Top dots */}
-      <circle cx="20" cy="30" r="2.5" fill="white" />
-      <circle cx="30" cy="22" r="3" fill="white" />
-      <circle cx="42" cy="18" r="3.5" fill="white" />
-      <circle cx="55" cy="18" r="3.5" fill="white" />
-      <circle cx="67" cy="22" r="3" fill="white" />
-      {/* Bottom dots */}
-      <circle cx="78" cy="72" r="4" fill="white" />
-      <circle cx="68" cy="80" r="3.5" fill="white" />
-      <circle cx="56" cy="85" r="3" fill="white" />
-      <circle cx="44" cy="87" r="2.5" fill="white" />
+      <rect width="100" height="100" rx="25" fill="#ED008C" />
+      <path d="M32 65V48C32 42 35.5 38 40 38C44.5 38 47.5 41.5 49 45C50.5 41.5 53.5 38 58 38C62.5 38 66 42 66 48V65" stroke="white" strokeWidth="7" strokeLinecap="round" />
+      
+      {/* Upper arc of dots */}
+      <circle cx="25" cy="28" r="4.5" fill="white" />
+      <circle cx="36" cy="20" r="4" fill="white" />
+      <circle cx="48" cy="17" r="3.5" fill="white" />
+      <circle cx="59" cy="18" r="3" fill="white" />
+      <circle cx="68" cy="22" r="2.5" fill="white" />
+      <circle cx="75" cy="27" r="2" fill="white" />
+      <circle cx="80" cy="33" r="1.5" fill="white" />
+      
+      {/* Lower arc of dots */}
+      <circle cx="75" cy="72" r="4.5" fill="white" />
+      <circle cx="64" cy="80" r="4" fill="white" />
+      <circle cx="52" cy="83" r="3.5" fill="white" />
+      <circle cx="41" cy="82" r="3" fill="white" />
+      <circle cx="32" cy="78" r="2.5" fill="white" />
+      <circle cx="25" cy="73" r="2" fill="white" />
+      <circle cx="20" cy="67" r="1.5" fill="white" />
     </svg>
   );
 }
@@ -115,6 +125,25 @@ function FireworksEffect() {
       ))}
     </div>
   );
+}
+
+interface Employee {
+  id: string;
+  name: string;
+  title: string;
+  department: string;
+  imageUrl: string;
+  status: 'available' | 'won';
+}
+
+interface Prize {
+  id: string;
+  name: string;
+  icon: string;
+  valueMMK: number;
+  quantity: number;
+  rank: number;
+  eligibleEmployeeIds?: string[];
 }
 
 export default function DisplayPage() {
@@ -334,7 +363,15 @@ export default function DisplayPage() {
     }
   }, [db, gameStateRef, toast]);
 
-  if (gameState === undefined) return <div className="h-screen bg-background flex items-center justify-center font-bold text-primary animate-pulse uppercase tracking-[0.5em]">System Initializing...</div>;
+  if (gameState === undefined) return (
+    <div className="h-screen bg-background flex flex-col items-center justify-center gap-8">
+      <div className="w-24 h-24 relative">
+        <div className="absolute inset-0 bg-primary rounded-2xl blur-2xl opacity-40 animate-pulse" />
+        <MytelPayLogo className="w-full h-full text-primary relative z-10 drop-shadow-[0_0_20px_rgba(237,0,140,0.6)]" />
+      </div>
+      <div className="font-bold text-primary animate-pulse uppercase tracking-[0.5em]">System Initializing...</div>
+    </div>
+  );
 
   return (
     <div className="h-screen bg-background text-foreground flex flex-col overflow-hidden">
@@ -343,7 +380,7 @@ export default function DisplayPage() {
         <div className="flex items-center gap-4 w-[300px]">
           <div className="w-14 h-14 relative shrink-0">
             <div className="absolute inset-0 bg-primary rounded-2xl blur-xl opacity-30 animate-pulse" />
-            <MytelPayLogo className="w-full h-full text-primary relative z-10 drop-shadow-[0_0_15px_rgba(237,0,140,0.6)]" />
+            <MytelPayLogo className="w-full h-full relative z-10 drop-shadow-[0_0_15px_rgba(237,0,140,0.6)]" />
           </div>
           <div>
             <h1 className="text-2xl font-black tracking-tighter text-white uppercase italic leading-none">MytelPay Gala</h1>
@@ -496,21 +533,22 @@ export default function DisplayPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Final Summary Dialog - REDESIGNED FOR IMPACT */}
+      {/* Final Summary Dialog */}
       <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
         <DialogContent className="bg-[#0a0005] border-secondary/50 shadow-[0_0_200px_rgba(255,215,0,0.3)] max-w-[95vw] p-0 overflow-hidden border-2 rounded-[4rem] flex h-[92vh] z-[100] outline-none">
           <FireworksEffect />
           
-          {/* Left Column: Header (1) and Message (3) */}
+          {/* Left Column: Header and Message */}
           <div className="w-[35%] flex flex-col border-r border-white/10 relative z-10 bg-black/40 backdrop-blur-md">
             <div className="p-12 flex-1 flex flex-col justify-center items-center text-center space-y-12">
-               {/* Block 1: Header */}
+               {/* Header with MytelPay Logo */}
                <DialogHeader className="space-y-6 flex flex-col items-center text-center sm:text-center">
                  <motion.div
                    animate={{ scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }}
                    transition={{ duration: 4, repeat: Infinity }}
+                   className="w-24 h-24"
                  >
-                   <Sparkles className="w-24 h-24 text-secondary mx-auto" />
+                   <MytelPayLogo className="w-full h-full drop-shadow-[0_0_20px_rgba(237,0,140,0.6)]" />
                  </motion.div>
                  <DialogTitle className="text-6xl font-black italic uppercase text-white drop-shadow-[0_0_30px_rgba(255,215,0,0.6)] tracking-tighter leading-none">
                    GRAND GALA REVIEW
@@ -520,7 +558,7 @@ export default function DisplayPage() {
                  </DialogDescription>
                </DialogHeader>
 
-               {/* Block 3: Message */}
+               {/* Message */}
                <motion.div 
                  initial={{ opacity: 0, y: 20 }}
                  animate={{ opacity: 1, y: 0 }}
@@ -542,7 +580,7 @@ export default function DisplayPage() {
             </div>
           </div>
 
-          {/* Right Column: Winner List (2) */}
+          {/* Right Column: Winner List */}
           <div className="flex-1 flex flex-col relative z-10 bg-black/20">
             <div className="p-10 border-b border-white/5 bg-white/5 flex justify-between items-center backdrop-blur-sm">
                <h3 className="text-2xl font-black italic uppercase text-secondary">Honor Roll</h3>
@@ -553,7 +591,6 @@ export default function DisplayPage() {
             
             <ScrollArea className="flex-1 p-10">
                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
-                 {/* Block 2: Winners */}
                  {winners?.map((winner: any) => (
                    <motion.div 
                      key={winner.id} 
@@ -564,7 +601,7 @@ export default function DisplayPage() {
                    >
                      <div className="relative w-32 h-32 rounded-[2rem] overflow-hidden mb-4 border-4 border-primary/40 group-hover:scale-105 transition-transform duration-500">
                         <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
-                        {/* Prize Badge - Huy hiệu to hơn */}
+                        {/* Prize Badge */}
                         <div className="absolute top-0 right-0 bg-secondary text-black w-12 h-12 flex items-center justify-center text-3xl rounded-bl-[1.2rem] font-black shadow-xl z-10">
                           {winner.prizeIcon || '🎁'}
                         </div>
