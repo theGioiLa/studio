@@ -450,42 +450,46 @@ export default function DisplayPage() {
                <h2 className="text-2xl font-black italic uppercase text-white mb-4">CONGRATS!</h2>
             </div>
 
-            <div className="flex flex-col items-center w-full">
-                <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-[#ED008C]/40 shadow-[0_0_30px_rgba(237,0,140,0.3)] mb-4">
-                  {capturedWinner && (
-                    <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#ED008C]/20 to-transparent" />
-                </div>
-                
-                <motion.div 
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="flex flex-col items-center gap-2 mb-6"
-                >
-                  <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic tracking-tighter drop-shadow-[0_0_15px_rgba(251,174,23,0.4)] px-4 leading-tight">
-                    {capturedWinner?.name}
-                  </h2>
-                  <div className="relative">
-                    <div className="relative text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 backdrop-blur-md border border-white/10 px-6 py-2 rounded-full shadow-xl">
-                      {capturedWinner?.department} <span className="text-[#ED008C] mx-2">•</span> {capturedWinner?.title}
-                    </div>
-                  </div>
-                </motion.div>
-
+            <div className="flex flex-col items-center w-full gap-6">
+                {/* Prize Block (NOW FIRST) - Scaled to match button width */}
                 {currentPrizeTier && (
-                  <div className="relative group mb-8">
+                  <div className="relative group w-full">
                     <div className="absolute inset-0 bg-[#FBAE17] blur-2xl opacity-20 group-hover:opacity-40 transition-opacity" />
-                    <div className="relative inline-flex items-center gap-4 px-8 py-3 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter shadow-xl border-b-2 border-black/10">
-                      <span className="text-3xl drop-shadow-sm">{currentPrizeTier.icon}</span>
+                    <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter shadow-xl border-b-2 border-black/10 w-full h-14">
+                      <span className="text-2xl drop-shadow-sm">{currentPrizeTier.icon}</span>
                       <span className="w-px h-6 bg-black/20" />
-                      <span className="text-2xl italic drop-shadow-sm">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
+                      <span className="text-xl italic drop-shadow-sm">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
                     </div>
                   </div>
                 )}
+
+                {/* Winner Block (NOW SECOND) */}
+                <div className="flex flex-col items-center w-full">
+                    <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-[#ED008C]/40 shadow-[0_0_30px_rgba(237,0,140,0.3)] mb-4">
+                      {capturedWinner && (
+                        <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#ED008C]/20 to-transparent" />
+                    </div>
+                    
+                    <motion.div 
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex flex-col items-center gap-2"
+                    >
+                      <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic tracking-tighter drop-shadow-[0_0_15px_rgba(251,174,23,0.4)] px-4 leading-tight">
+                        {capturedWinner?.name}
+                      </h2>
+                      <div className="relative">
+                        <div className="relative text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 backdrop-blur-md border border-white/10 px-6 py-2 rounded-full shadow-xl">
+                          {capturedWinner?.department} <span className="text-[#ED008C] mx-2">•</span> {capturedWinner?.title}
+                        </div>
+                      </div>
+                    </motion.div>
+                </div>
             </div>
 
-            <div className="w-full">
+            <div className="w-full mt-8">
               <Button 
                 onClick={closeWinnerDialog} 
                 disabled={countdown > 0}
