@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { motion } from 'framer-motion';
 
 interface Employee {
   id: string;
@@ -63,6 +64,57 @@ interface Prize {
   quantity: number;
   rank: number;
   eligibleEmployeeIds?: string[];
+}
+
+function FireworksEffect() {
+  const particles = Array.from({ length: 24 });
+  return (
+    <div className="absolute inset-0 pointer-events-none overflow-hidden">
+      {particles.map((_, i) => (
+        <motion.div
+          key={i}
+          initial={{ 
+            x: '50%', 
+            y: '50%', 
+            scale: 0, 
+            opacity: 0 
+          }}
+          animate={{ 
+            x: `${Math.random() * 100}%`, 
+            y: `${Math.random() * 100}%`, 
+            scale: [0, 1, 0.5, 0], 
+            opacity: [0, 1, 0.8, 0] 
+          }}
+          transition={{ 
+            duration: 3 + Math.random() * 2, 
+            repeat: Infinity, 
+            delay: Math.random() * 5,
+            ease: "easeOut" 
+          }}
+          className="absolute w-2 h-2 rounded-full"
+          style={{ 
+            backgroundColor: i % 2 === 0 ? '#FFD700' : '#ED008C',
+            boxShadow: `0 0 15px ${i % 2 === 0 ? '#FFD700' : '#ED008C'}` 
+          }}
+        />
+      ))}
+      {Array.from({ length: 12 }).map((_, i) => (
+        <motion.div
+          key={`star-${i}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 0], scale: [0.5, 1.2, 0.5] }}
+          transition={{ duration: 2, repeat: Infinity, delay: i * 0.5 }}
+          className="absolute"
+          style={{ 
+            top: `${Math.random() * 100}%`, 
+            left: `${Math.random() * 100}%` 
+          }}
+        >
+          <Star className="w-6 h-6 text-secondary fill-secondary blur-[1px]" />
+        </motion.div>
+      ))}
+    </div>
+  );
 }
 
 export default function DisplayPage() {
@@ -444,44 +496,65 @@ export default function DisplayPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Final Summary Dialog */}
+      {/* Final Summary Dialog - ENHANCED */}
       <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
-        <DialogContent className="bg-card/98 border-secondary/30 shadow-[0_0_120px_rgba(255,215,0,0.15)] max-w-4xl p-0 overflow-hidden border-2 rounded-[3.5rem] flex flex-col h-[90vh]">
-          <DialogHeader className="p-10 border-b border-white/5 bg-gradient-to-b from-secondary/10 to-transparent shrink-0">
-            <div className="flex flex-col items-center gap-4">
-              <Sparkles className="w-12 h-12 text-secondary animate-pulse" />
-              <DialogTitle className="text-5xl font-black italic uppercase text-gold text-center tracking-tighter">Grand Gala Review</DialogTitle>
-              <DialogDescription className="text-secondary font-black uppercase tracking-[0.4em] text-xs">Year-End Awards 2025</DialogDescription>
+        <DialogContent className="bg-[#0a0005] border-secondary/50 shadow-[0_0_150px_rgba(255,215,0,0.3)] max-w-5xl p-0 overflow-hidden border-2 rounded-[4rem] flex flex-col h-[92vh] z-[100]">
+          <FireworksEffect />
+          
+          <DialogHeader className="p-12 border-b border-white/5 bg-gradient-to-b from-secondary/20 to-transparent shrink-0 relative z-10">
+            <div className="flex flex-col items-center gap-6">
+              <motion.div
+                animate={{ scale: [1, 1.2, 1], rotate: [0, 5, -5, 0] }}
+                transition={{ duration: 4, repeat: Infinity }}
+              >
+                <Sparkles className="w-16 h-16 text-secondary" />
+              </motion.div>
+              <DialogTitle className="text-6xl font-black italic uppercase text-white drop-shadow-[0_0_20px_rgba(255,215,0,0.5)] text-center tracking-tighter">
+                GRAND GALA REVIEW
+              </DialogTitle>
+              <DialogDescription className="text-secondary font-black uppercase tracking-[0.6em] text-sm">
+                YEAR-END AWARDS 2025
+              </DialogDescription>
             </div>
           </DialogHeader>
 
-          <ScrollArea className="flex-1 p-10">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+          <ScrollArea className="flex-1 p-12 relative z-10">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-10">
               {winners?.map((winner: any) => (
-                <div key={winner.id} className="bg-white/5 border border-white/10 rounded-3xl p-6 flex flex-col items-center text-center group hover:bg-white/10 transition-all hover:scale-105 duration-300">
-                  <div className="relative w-28 h-28 rounded-2xl overflow-hidden mb-4 border-2 border-primary/30 shadow-xl">
+                <motion.div 
+                  key={winner.id} 
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  className="bg-white/10 border border-white/20 rounded-[2.5rem] p-8 flex flex-col items-center text-center group hover:bg-white/20 transition-all hover:scale-105 duration-300 shadow-2xl"
+                >
+                  <div className="relative w-36 h-36 rounded-3xl overflow-hidden mb-6 border-4 border-primary/40 shadow-2xl">
                     <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
-                    <div className="absolute top-0 right-0 bg-secondary text-black w-8 h-8 flex items-center justify-center text-lg rounded-bl-xl font-bold shadow-lg z-10">
+                    <div className="absolute top-0 right-0 bg-secondary text-black w-12 h-12 flex items-center justify-center text-2xl rounded-bl-2xl font-black shadow-[0_0_15px_rgba(0,0,0,0.5)] z-10">
                       {winner.prizeIcon || '🎁'}
                     </div>
                   </div>
-                  <h3 className="font-black text-white uppercase italic text-sm mb-1 truncate w-full">{winner.name}</h3>
-                  <p className="text-[10px] text-primary font-black uppercase tracking-widest truncate w-full">{winner.prizeName}</p>
-                </div>
+                  <h3 className="font-black text-white uppercase italic text-lg mb-2 truncate w-full tracking-tight">{winner.name}</h3>
+                  <p className="text-xs text-primary font-black uppercase tracking-[0.2em] truncate w-full">{winner.prizeName}</p>
+                </motion.div>
               ))}
             </div>
           </ScrollArea>
 
-          <DialogFooter className="p-10 border-t border-white/5 bg-black/40 shrink-0">
-            <div className="flex flex-col items-center w-full gap-8">
-              <p className="text-center text-white/80 font-bold italic text-lg leading-relaxed max-w-2xl px-4">
+          <DialogFooter className="p-12 border-t border-white/10 bg-black/60 shrink-0 relative z-10">
+            <div className="flex flex-col items-center w-full gap-10">
+              <motion.p 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-center text-white font-black italic text-3xl leading-snug max-w-4xl px-6 drop-shadow-lg"
+              >
                 "Congratulations to all winners! Thank you to the Board of Directors and everyone for joining MytelPay in 2025. Looking forward to an even more amazing 2026!"
-              </p>
+              </motion.p>
               <Button 
                 onClick={() => setShowSummaryDialog(false)}
-                className="px-12 h-14 bg-white/5 border border-white/10 hover:bg-white/10 text-white/60 hover:text-white font-black uppercase tracking-widest rounded-full transition-all"
+                className="px-16 h-16 bg-white/5 border-2 border-white/20 hover:bg-white/10 text-white font-black uppercase italic tracking-[0.3em] rounded-full transition-all text-sm"
               >
-                Close Summary
+                CLOSE SUMMARY
               </Button>
             </div>
           </DialogFooter>
