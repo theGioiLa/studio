@@ -129,12 +129,23 @@ export default function DisplayPage() {
     return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
 
-  // Logic chọn người thắng ngay lập tức khi nhận tín hiệu isSpinning
+  // Logic chọn người thắng
   const handlePickWinner = useCallback(async () => {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
+    
+    // Nếu currentWinnerId đã tồn tại (do màn hình khác đã chọn), ta không chọn lại
+    if (gameState?.currentWinnerId) {
+      processingLockRef.current = true;
+      return;
+    }
+
     processingLockRef.current = true;
 
-    const availablePool = employees.filter(e => e.status === 'available');
+    // Lấy ID những người đã thắng từ collection 'winners' để lọc tuyệt đối
+    const wonIds = new Set(winners?.map(w => w.employeeId) || []);
+
+    const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
+    
     if (availablePool.length === 0) {
       updateDocumentNonBlocking(gameStateRef, { isSpinning: false, currentWinnerId: '' });
       processingLockRef.current = false;
@@ -151,12 +162,11 @@ export default function DisplayPage() {
     const randomIndex = Math.floor(Math.random() * eligiblePool.length);
     const selectedWinnerId = eligiblePool[randomIndex].id;
 
-    // Cập nhật Firestore để vòng quay biết điểm dừng
     updateDocumentNonBlocking(gameStateRef, { 
       currentWinnerId: selectedWinnerId, 
       lastUpdate: Date.now() 
     });
-  }, [employees, currentPrizeTier, gameStateRef]);
+  }, [employees, currentPrizeTier, gameStateRef, winners, gameState?.currentWinnerId]);
 
   useEffect(() => {
     if (gameState?.isSpinning && !gameState?.currentWinnerId && !processingLockRef.current) {
@@ -164,7 +174,7 @@ export default function DisplayPage() {
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, handlePickWinner]);
 
-  // Khi vòng quay bắt đầu dừng hoặc hoàn thành
+  // Khi vòng quay kết thúc
   const handleSpinFinish = useCallback(() => {
     if (gameState?.currentWinnerId && winnerDialogTriggeredRef.current !== gameState.currentWinnerId) {
       winnerDialogTriggeredRef.current = gameState.currentWinnerId;
@@ -173,10 +183,10 @@ export default function DisplayPage() {
       const winnerData = employees?.find(e => e.id === winnerId);
 
       if (winnerId && winnerData) {
-        // GHI LỊCH SỬ NGAY LẬP TỨC để Leaderboard cập nhật trong khi Dialog hiện ra
-        const winnerHistoryRef = doc(collection(db, 'winners'));
+        // SỬ DỤNG winnerId LÀM DOCUMENT ID ĐỂ CHỐNG GHI LẶP (IDEMPOTENT)
+        const winnerHistoryRef = doc(db, 'winners', winnerId);
         setDocumentNonBlocking(winnerHistoryRef, {
-          id: winnerHistoryRef.id,
+          id: winnerId,
           employeeId: winnerId,
           name: winnerData.name || "",
           imageUrl: winnerData.imageUrl || "",
@@ -231,9 +241,14 @@ export default function DisplayPage() {
     setIsResetting(true);
     try {
       const winnersSnap = await getDocs(collection(db, 'winners'));
-      winnersSnap.forEach(w => deleteDocumentNonBlocking(doc(db, 'winners', w.id)));
+      for (const w of winnersSnap.docs) {
+        deleteDocumentNonBlocking(doc(db, 'winners', w.id));
+      }
+      
       const employeesSnap = await getDocs(collection(db, 'employees'));
-      employeesSnap.forEach(e => updateDocumentNonBlocking(doc(db, 'employees', e.id), { status: 'available' }));
+      for (const e of employeesSnap.docs) {
+        updateDocumentNonBlocking(doc(db, 'employees', e.id), { status: 'available' });
+      }
       
       updateDocumentNonBlocking(gameStateRef, { 
         isSpinning: false, 
