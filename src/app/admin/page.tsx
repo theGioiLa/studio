@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -59,11 +58,13 @@ import {
   Database,
   Crown,
   HandMetal,
-  UserCheck
+  UserCheck,
+  Check
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
 import { motion } from 'framer-motion';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface Employee {
   id: string;
@@ -101,13 +102,6 @@ interface VipUsage {
   maxSpins: number;
 }
 
-const ROLE_PRIORITY: Record<string, number> = {
-  'Super Admin': 1,
-  'VVIP': 2,
-  'VIP': 3,
-  'VIP1': 4
-};
-
 const DEPARTMENTS = [
   'MytelPay', 'Board of Directors', 'MytelPay Executive', 'IT Center', 'Business Center', 'Technical Center', 'Customer Care', 'Finance Department', 'Product Department', 'Admin Department', 'B2B', 'FBB', 'Public Affairs Department', 'Business Analysis', 'Risk Division', 'Business & Partnership Department'
 ];
@@ -123,7 +117,7 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState('');
 
   const employeesRef = useMemoFirebase(() => collection(db, 'employees'), [db]);
-  const prizesRef = useMemoFirebase(() => collection(db, 'prizes'), [db]);
+  const prizesRef = useMemoFirebase(() => query(collection(db, 'prizes'), orderBy('rank', 'asc')), [db]);
   const winnersQuery = useMemoFirebase(() => query(collection(db, 'winners'), orderBy('timestamp', 'desc')), [db]);
   const gameStateRef = useMemoFirebase(() => doc(db, 'gameState', 'current'), [db]);
   const vipUsageRef = useMemoFirebase(() => collection(db, 'vipUsage'), [db]);
@@ -134,21 +128,16 @@ export default function AdminPage() {
   const { data: gameState } = useDoc<GameState>(gameStateRef);
   const { data: vipUsages } = useCollection<VipUsage>(vipUsageRef);
   
-  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
-  const [editingPrize, setEditingPrize] = useState<Prize | null>(null);
-  
   const [isEmpDialogOpen, setIsEmpDialogOpen] = useState(false);
   const [isPrizeDialogOpen, setIsPrizeDialogOpen] = useState(false);
-  const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isWhitelistDialogOpen, setIsWhitelistDialogOpen] = useState(false);
   
-  const [newEmp, setNewEmp] = useState<Partial<Employee>>({
-    id: '', name: '', title: '', department: 'MytelPay', role: 'VIP', status: 'available', imageUrl: ''
-  });
+  const [editingEmployee, setEditingEmployee] = useState<Partial<Employee>>({});
+  const [editingPrize, setEditingPrize] = useState<Partial<Prize>>({});
+  const [activeWhitelistPrize, setActiveWhitelistPrize] = useState<Prize | null>(null);
 
-  const [newPrize, setNewPrize] = useState<Partial<Prize>>({
-    id: '', name: '', icon: '🎁', valueMMK: 0, quantity: 1, rank: 3, eligibleEmployeeIds: []
-  });
+  const [searchQuery, setSearchQuery] = useState('');
+  const [prizeSearchQuery, setPrizeSearchQuery] = useState('');
 
   useEffect(() => {
     if (!isAuthLoading && !user) {
@@ -187,29 +176,66 @@ export default function AdminPage() {
   };
 
   const handleSaveEmployee = () => {
-    if (!newEmp.name || !newEmp.id) return;
-    const docId = newEmp.id.toString();
+    if (!editingEmployee.name || !editingEmployee.id) return;
+    const docId = editingEmployee.id.toString();
     setDocumentNonBlocking(doc(db, 'employees', docId), {
-      ...newEmp,
-      imageUrl: newEmp.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
-      status: newEmp.status || 'available',
-      role: newEmp.role || 'VIP'
+      ...editingEmployee,
+      imageUrl: editingEmployee.imageUrl || `https://picsum.photos/seed/${docId}/400/500`,
+      status: editingEmployee.status || 'available',
+      role: editingEmployee.role || 'VIP'
     }, { merge: true });
     setIsEmpDialogOpen(false);
+    toast({ title: "Member Saved" });
   };
+
+  const handleSavePrize = () => {
+    if (!editingPrize.name || !editingPrize.id) return;
+    const docId = editingPrize.id;
+    setDocumentNonBlocking(doc(db, 'prizes', docId), {
+      ...editingPrize,
+      rank: Number(editingPrize.rank),
+      quantity: Number(editingPrize.quantity),
+      valueMMK: Number(editingPrize.valueMMK)
+    }, { merge: true });
+    setIsPrizeDialogOpen(false);
+    toast({ title: "Prize Saved" });
+  };
+
+  const toggleWhitelistMember = (empId: string) => {
+    if (!activeWhitelistPrize) return;
+    const currentWhitelist = activeWhitelistPrize.eligibleEmployeeIds || [];
+    const newWhitelist = currentWhitelist.includes(empId)
+      ? currentWhitelist.filter(id => id !== empId)
+      : [...currentWhitelist, empId];
+    
+    updateDocumentNonBlocking(doc(db, 'prizes', activeWhitelistPrize.id), {
+      eligibleEmployeeIds: newWhitelist
+    });
+    
+    setActiveWhitelistPrize({ ...activeWhitelistPrize, eligibleEmployeeIds: newWhitelist });
+  };
+
+  const filteredEmployees = useMemo(() => {
+    if (!employees) return [];
+    return employees.filter(e => 
+      e.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      e.id.includes(searchQuery) ||
+      e.department.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [employees, searchQuery]);
 
   if (!isAuthorized) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
         <Toaster />
-        <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-primary/20">
+        <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-primary/20 shadow-[0_0_30px_rgba(237,0,140,0.2)]">
           <Lock className="w-10 h-10 text-primary" />
         </div>
-        <h1 className="text-3xl font-black text-white italic uppercase mb-8">Gala Control</h1>
+        <h1 className="text-3xl font-black text-white italic uppercase mb-8 tracking-tighter">Gala Control</h1>
         <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm mx-auto">
-          <Input placeholder="Enter Official ID" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} className="bg-white/5 h-14 text-lg font-bold" />
-          {loginError && <div className="text-destructive text-xs font-bold uppercase">{loginError}</div>}
-          <Button type="submit" className="w-full h-14 text-lg font-black bg-primary">Unlock System</Button>
+          <Input placeholder="Enter Official ID" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} className="bg-white/5 h-14 text-lg font-bold rounded-2xl border-white/10" />
+          {loginError && <div className="text-destructive text-[10px] font-black uppercase tracking-widest">{loginError}</div>}
+          <Button type="submit" className="w-full h-14 text-lg font-black bg-primary rounded-2xl uppercase italic tracking-widest glow-pink">Unlock System</Button>
         </form>
       </div>
     );
@@ -220,70 +246,79 @@ export default function AdminPage() {
       <Toaster />
       <header className="max-w-7xl mx-auto flex justify-between items-center mb-12">
         <div className="flex items-center gap-6">
-          <Link href="/"><Button variant="ghost" size="icon" className="rounded-full bg-white/5"><ArrowLeft className="w-5 h-5" /></Button></Link>
-          <h1 className="text-4xl font-black italic uppercase text-white">Gala <span className="text-secondary">Control</span></h1>
+          <Link href="/"><Button variant="ghost" size="icon" className="rounded-full bg-white/5 border border-white/10"><ArrowLeft className="w-5 h-5" /></Button></Link>
+          <h1 className="text-4xl font-black italic uppercase text-white tracking-tighter">Gala <span className="text-secondary">Control</span></h1>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto">
         <Tabs defaultValue="turns" className="space-y-8">
-          <TabsList className="bg-white/5 border border-white/10 p-1 rounded-2xl h-14">
-            <TabsTrigger value="turns" className="rounded-xl px-6 font-black uppercase text-[10px]">
+          <TabsList className="bg-white/5 border border-white/10 p-1 rounded-2xl h-14 w-fit">
+            <TabsTrigger value="turns" className="rounded-xl px-6 font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-primary">
               <Crown className="w-4 h-4 mr-2" /> VVIP Turns
             </TabsTrigger>
-            <TabsTrigger value="participants" className="rounded-xl px-6 font-black uppercase text-[10px]">
+            <TabsTrigger value="participants" className="rounded-xl px-6 font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-primary">
               <Users className="w-4 h-4 mr-2" /> Members
             </TabsTrigger>
-            <TabsTrigger value="prizes" className="rounded-xl px-6 font-black uppercase text-[10px]">
+            <TabsTrigger value="prizes" className="rounded-xl px-6 font-black uppercase text-[10px] tracking-widest data-[state=active]:bg-primary">
               <Trophy className="w-4 h-4 mr-2" /> Prizes
             </TabsTrigger>
           </TabsList>
 
+          {/* VVIP Turns Tab */}
           <TabsContent value="turns" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="bg-card/40 border border-white/5 rounded-3xl p-8">
+              <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
                 <h2 className="text-xl font-black italic uppercase text-secondary mb-6 flex items-center gap-2">
                   <UserCheck className="w-5 h-5" /> Active Controller
                 </h2>
                 <div className="space-y-4">
-                  <div className={`p-6 rounded-2xl border-2 transition-all ${!gameState?.activeVip ? 'border-primary/40 bg-primary/5' : 'border-white/5 bg-white/5'}`}>
+                  <div className={`p-6 rounded-2xl border-2 transition-all ${!gameState?.activeVip ? 'border-primary/40 bg-primary/5' : 'border-white/5 bg-white/5 opacity-50'}`}>
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-white uppercase italic">Nobody Assigned</span>
-                      <Button variant={!gameState?.activeVip ? 'default' : 'ghost'} onClick={() => handleSetActiveVip(null)} className="h-8 text-[10px] font-black uppercase">Release</Button>
+                      <span className="font-bold text-white uppercase italic text-sm">Release Control</span>
+                      <Button 
+                        variant={!gameState?.activeVip ? 'default' : 'ghost'} 
+                        onClick={() => handleSetActiveVip(null)} 
+                        className="h-10 px-6 text-[10px] font-black uppercase tracking-widest"
+                      >
+                        Release
+                      </Button>
                     </div>
                   </div>
                   {vvipEmployees.map(vvip => {
                     const isActive = gameState?.activeVip === vvip.id;
                     const usage = vipUsages?.find(u => u.id === vvip.id);
                     return (
-                      <div key={vvip.id} className={`p-6 rounded-2xl border-2 transition-all ${isActive ? 'border-secondary bg-secondary/10' : 'border-white/5 bg-white/5'}`}>
+                      <div key={vvip.id} className={`p-6 rounded-2xl border-2 transition-all ${isActive ? 'border-secondary bg-secondary/10 glow-gold' : 'border-white/5 bg-white/5'}`}>
                         <div className="flex justify-between items-center mb-4">
                           <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-full overflow-hidden border border-white/10">
-                              <Image src={vvip.imageUrl} alt={vvip.name} width={40} height={40} className="object-cover" />
+                            <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white/10 shadow-xl">
+                              <Image src={vvip.imageUrl || `https://picsum.photos/seed/${vvip.id}/100/100`} alt={vvip.name} width={48} height={48} className="object-cover" />
                             </div>
                             <div>
-                              <div className="font-black text-white">{vvip.name}</div>
-                              <div className="text-[10px] text-white/40 font-mono">#{vvip.id}</div>
+                              <div className="font-black text-white italic">{vvip.name}</div>
+                              <div className="text-[10px] text-white/40 font-bold uppercase tracking-widest">ID: #{vvip.id}</div>
                             </div>
                           </div>
                           <Button 
                             variant={isActive ? 'secondary' : 'outline'} 
                             onClick={() => handleSetActiveVip(vvip.id)}
-                            className="h-8 text-[10px] font-black uppercase"
+                            className="h-10 px-6 text-[10px] font-black uppercase tracking-widest"
                           >
-                            {isActive ? 'Current' : 'Assign Turn'}
+                            {isActive ? 'Active' : 'Assign'}
                           </Button>
                         </div>
-                        <div className="flex items-center gap-4 pt-4 border-t border-white/5">
-                           <div className="text-[10px] font-black text-white/40 uppercase">Quota: {usage?.spinCount || 0} / {usage?.maxSpins || 0}</div>
-                           <Input 
-                            type="number" 
-                            className="w-20 h-8 bg-black/20 text-xs" 
-                            placeholder="Max" 
-                            defaultValue={usage?.maxSpins || 0}
-                            onBlur={(e) => handleSetMaxSpins(vvip.id, parseInt(e.target.value) || 0)}
-                           />
+                        <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                           <div className="text-[10px] font-black text-white/40 uppercase tracking-widest">Quota: {usage?.spinCount || 0} / {usage?.maxSpins || 0}</div>
+                           <div className="flex items-center gap-2">
+                             <Input 
+                              type="number" 
+                              className="w-16 h-8 bg-black/20 text-xs border-white/10 font-bold text-center" 
+                              defaultValue={usage?.maxSpins || 0}
+                              onBlur={(e) => handleSetMaxSpins(vvip.id, parseInt(e.target.value) || 0)}
+                             />
+                             <span className="text-[9px] uppercase font-bold text-white/20">Max</span>
+                           </div>
                         </div>
                       </div>
                     );
@@ -291,73 +326,279 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="bg-card/40 border border-white/5 rounded-3xl p-8">
+              <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
                 <h2 className="text-xl font-black italic uppercase text-primary mb-6 flex items-center gap-2">
-                  <Activity className="w-5 h-5" /> Gala Operations
+                  <Activity className="w-5 h-5" /> Gala Health
                 </h2>
-                <div className="p-6 bg-white/5 rounded-2xl space-y-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black uppercase text-white/40">Status</span>
-                    <span className={`text-xs font-black uppercase ${gameState?.isSpinning ? 'text-primary' : 'text-green-500'}`}>{gameState?.isSpinning ? 'Spinning' : 'Idle'}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black uppercase text-white/40">Authorized VVIP</span>
-                    <span className="text-xs font-black text-secondary">{employees?.find(e => e.id === gameState?.activeVip)?.name || 'NONE'}</span>
+                <div className="space-y-4">
+                  <div className="p-6 bg-white/5 rounded-2xl border border-white/5 space-y-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">Sync Status</span>
+                      <span className="text-xs font-black uppercase text-green-500 flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"/> Online</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">Wheel Mode</span>
+                      <span className={`text-xs font-black uppercase ${gameState?.isSpinning ? 'text-primary' : 'text-white/60'}`}>{gameState?.isSpinning ? 'SPINNING' : 'IDLE'}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-4 border-t border-white/5">
+                      <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">Controller</span>
+                      <span className="text-xs font-black text-secondary uppercase italic">{employees?.find(e => e.id === gameState?.activeVip)?.name || 'NO ASSIGNMENT'}</span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </TabsContent>
 
+          {/* Participants Tab */}
           <TabsContent value="participants">
-            <div className="bg-card/40 border border-white/5 rounded-3xl p-6">
-               <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="text-[10px] uppercase font-black">Member</TableHead>
-                    <TableHead className="text-[10px] uppercase font-black">Role</TableHead>
-                    <TableHead className="text-[10px] uppercase font-black">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {employees?.map(emp => (
-                    <TableRow key={emp.id} className="border-white/5">
-                      <TableCell className="font-bold text-white">{emp.name} <span className="text-white/20 ml-2">#{emp.id}</span></TableCell>
-                      <TableCell>
-                        <span className={`text-[10px] font-black uppercase px-3 py-1 rounded-full ${emp.role === 'VVIP' ? 'bg-secondary/20 text-secondary' : 'bg-white/5'}`}>{emp.role}</span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => { setEditingEmployee(emp); setNewEmp(emp); setIsEmpDialogOpen(true); }}><Edit2 className="w-4 h-4" /></Button>
-                      </TableCell>
+            <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
+              <div className="flex justify-between items-center mb-8 gap-4">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+                  <Input 
+                    placeholder="Search by ID, Name or Dept..." 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="bg-white/5 border-white/10 pl-12 h-12 rounded-xl text-sm"
+                  />
+                </div>
+                <Button onClick={() => { setEditingEmployee({ id: '', name: '', title: '', department: 'MytelPay', role: 'VIP', status: 'available' }); setIsEmpDialogOpen(true); }} className="h-12 px-8 bg-primary font-black uppercase italic tracking-widest rounded-xl">
+                  <Plus className="w-4 h-4 mr-2" /> Add Member
+                </Button>
+              </div>
+
+              <div className="rounded-2xl border border-white/5 overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-white/5">
+                    <TableRow className="border-white/5 hover:bg-transparent">
+                      <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Member Info</TableHead>
+                      <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Role</TableHead>
+                      <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Department</TableHead>
+                      <TableHead className="text-[10px] uppercase font-black tracking-widest py-6">Status</TableHead>
+                      <TableHead className="text-[10px] uppercase font-black tracking-widest py-6 text-right">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-               </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredEmployees.map(emp => (
+                      <TableRow key={emp.id} className="border-white/5 hover:bg-white/5">
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full overflow-hidden border border-white/10 shrink-0">
+                              <Image src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/100/100`} alt={emp.name} width={40} height={40} className="object-cover" />
+                            </div>
+                            <div>
+                              <div className="font-bold text-white text-sm">{emp.name}</div>
+                              <div className="text-[10px] text-white/40 font-mono">#{emp.id}</div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-md border ${emp.role === 'VVIP' ? 'border-secondary/40 text-secondary bg-secondary/10' : 'border-white/10 text-white/40'}`}>
+                            {emp.role}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-xs font-bold text-white/60">{emp.department}</TableCell>
+                        <TableCell>
+                          <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-full ${emp.status === 'won' ? 'bg-primary/20 text-primary' : 'bg-green-500/10 text-green-500'}`}>
+                            {emp.status}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="icon" onClick={() => { setEditingEmployee(emp); setIsEmpDialogOpen(true); }} className="hover:bg-primary/20 hover:text-primary"><Edit2 className="w-4 h-4" /></Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* Prizes Tab */}
+          <TabsContent value="prizes">
+            <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
+              <div className="flex justify-between items-center mb-8">
+                <h2 className="text-2xl font-black italic uppercase text-secondary">Reward Structure</h2>
+                <Button onClick={() => { setEditingPrize({ id: `PZ-${Date.now()}`, name: '', icon: '🎁', valueMMK: 0, quantity: 1, rank: 5 }); setIsPrizeDialogOpen(true); }} className="h-12 px-8 bg-secondary text-black font-black uppercase italic tracking-widest rounded-xl hover:bg-secondary/80">
+                  <Plus className="w-4 h-4 mr-2" /> New Prize Tier
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {prizes?.map(prize => (
+                  <div key={prize.id} className="bg-white/5 border border-white/10 rounded-[2rem] p-6 relative group hover:border-primary/50 transition-all">
+                    <div className="flex justify-between items-start mb-6">
+                      <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center text-3xl border border-primary/20 shadow-xl">
+                        {prize.icon}
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] font-black uppercase text-white/20 tracking-widest">Rank #{prize.rank}</div>
+                        <div className="text-lg font-black text-white italic truncate">{prize.name}</div>
+                      </div>
+                    </div>
+                    <div className="space-y-4 mb-6">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">Quantity</span>
+                        <span className="text-sm font-black text-white">{prize.quantity} Units</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">Value</span>
+                        <span className="text-sm font-black text-secondary italic">{(prize.valueMMK || 0).toLocaleString()} MMK</span>
+                      </div>
+                      <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                        <span className="text-[10px] font-black uppercase text-white/40 tracking-widest">Whitelist</span>
+                        <span className="text-[10px] font-black text-primary uppercase">{prize.eligibleEmployeeIds?.length || 0} Members</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Button variant="outline" size="sm" onClick={() => { setEditingPrize(prize); setIsPrizeDialogOpen(true); }} className="h-10 text-[10px] font-black uppercase tracking-widest border-white/10 hover:bg-white/5">Edit</Button>
+                      <Button variant="outline" size="sm" onClick={() => { setActiveWhitelistPrize(prize); setIsWhitelistDialogOpen(true); }} className="h-10 text-[10px] font-black uppercase tracking-widest border-primary/20 text-primary hover:bg-primary/10">Whitelist</Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </TabsContent>
         </Tabs>
       </main>
 
+      {/* Employee Dialog */}
       <Dialog open={isEmpDialogOpen} onOpenChange={setIsEmpDialogOpen}>
-        <DialogContent className="bg-card border-white/10 text-white">
-          <DialogHeader><DialogTitle className="text-primary font-black uppercase italic">Edit Member</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="grid gap-2">
-              <Label className="text-[10px] uppercase font-black">Role</Label>
-              <Select value={newEmp.role} onValueChange={(val: any) => setNewEmp({...newEmp, role: val})}>
-                <SelectTrigger className="bg-white/5 border-white/10"><SelectValue /></SelectTrigger>
-                <SelectContent className="bg-card border-white/10 text-white">
-                  <SelectItem value="Super Admin">Super Admin</SelectItem>
-                  <SelectItem value="VVIP">VVIP</SelectItem>
-                  <SelectItem value="VIP">VIP</SelectItem>
-                  <SelectItem value="VIP1">VIP1</SelectItem>
-                </SelectContent>
-              </Select>
+        <DialogContent className="bg-card border-white/10 text-white rounded-[2rem] max-w-md">
+          <DialogHeader><DialogTitle className="text-primary font-black uppercase italic text-2xl tracking-tighter">Member Editor</DialogTitle></DialogHeader>
+          <div className="space-y-6 py-6">
+            <div className="grid gap-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Official ID</Label>
+                <Input value={editingEmployee.id} onChange={(e) => setEditingEmployee({...editingEmployee, id: e.target.value})} className="bg-white/5 border-white/10" placeholder="e.g. 140383" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Full Name</Label>
+                <Input value={editingEmployee.name} onChange={(e) => setEditingEmployee({...editingEmployee, name: e.target.value})} className="bg-white/5 border-white/10" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Department</Label>
+                  <Select value={editingEmployee.department} onValueChange={(val) => setEditingEmployee({...editingEmployee, department: val})}>
+                    <SelectTrigger className="bg-white/5 border-white/10 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent className="bg-card border-white/10 text-white">
+                      {DEPARTMENTS.map(d => <SelectItem key={d} value={d} className="text-xs">{d}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Role</Label>
+                  <Select value={editingEmployee.role} onValueChange={(val: any) => setEditingEmployee({...editingEmployee, role: val})}>
+                    <SelectTrigger className="bg-white/5 border-white/10 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent className="bg-card border-white/10 text-white">
+                      <SelectItem value="Super Admin" className="text-xs">Super Admin</SelectItem>
+                      <SelectItem value="VVIP" className="text-xs">VVIP</SelectItem>
+                      <SelectItem value="VIP" className="text-xs">VIP</SelectItem>
+                      <SelectItem value="VIP1" className="text-xs">VIP1</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40 tracking-widest">Avatar URL</Label>
+                <Input value={editingEmployee.imageUrl} onChange={(e) => setEditingEmployee({...editingEmployee, imageUrl: e.target.value})} className="bg-white/5 border-white/10 text-xs" />
+              </div>
             </div>
           </div>
-          <DialogFooter><Button onClick={handleSaveEmployee} className="w-full bg-primary font-black uppercase italic">Save Changes</Button></DialogFooter>
+          <DialogFooter><Button onClick={handleSaveEmployee} className="w-full h-14 bg-primary font-black uppercase italic tracking-widest rounded-xl glow-pink">Commit Changes</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Prize Dialog */}
+      <Dialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
+        <DialogContent className="bg-card border-white/10 text-white rounded-[2rem] max-w-md">
+          <DialogHeader><DialogTitle className="text-secondary font-black uppercase italic text-2xl tracking-tighter">Reward Editor</DialogTitle></DialogHeader>
+          <div className="space-y-6 py-6">
+            <div className="grid grid-cols-4 gap-4 items-end">
+              <div className="col-span-1 space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40">Icon</Label>
+                <Input value={editingPrize.icon} onChange={(e) => setEditingPrize({...editingPrize, icon: e.target.value})} className="bg-white/5 border-white/10 text-center text-xl h-12" />
+              </div>
+              <div className="col-span-3 space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40">Prize Name</Label>
+                <Input value={editingPrize.name} onChange={(e) => setEditingPrize({...editingPrize, name: e.target.value})} className="bg-white/5 border-white/10 h-12" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40">Rank (1-High)</Label>
+                <Input type="number" value={editingPrize.rank} onChange={(e) => setEditingPrize({...editingPrize, rank: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-white/40">Total Units</Label>
+                <Input type="number" value={editingPrize.quantity} onChange={(e) => setEditingPrize({...editingPrize, quantity: parseInt(e.target.value)})} className="bg-white/5 border-white/10" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-[10px] uppercase font-black text-white/40">Value (MMK)</Label>
+              <Input type="number" value={editingPrize.valueMMK} onChange={(e) => setEditingPrize({...editingPrize, valueMMK: parseInt(e.target.value)})} className="bg-white/5 border-white/10 h-12 font-black text-secondary" />
+            </div>
+          </div>
+          <DialogFooter><Button onClick={handleSavePrize} className="w-full h-14 bg-secondary text-black font-black uppercase italic tracking-widest rounded-xl hover:bg-secondary/90">Save Reward Config</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Whitelist Dialog */}
+      <Dialog open={isWhitelistDialogOpen} onOpenChange={setIsWhitelistDialogOpen}>
+        <DialogContent className="bg-card border-white/10 text-white rounded-[2.5rem] max-w-2xl h-[80vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="p-8 border-b border-white/5 bg-primary/5">
+            <DialogTitle className="text-2xl font-black italic uppercase text-primary tracking-tighter">Whitelist Manager</DialogTitle>
+            <div className="text-[10px] font-black uppercase text-white/40 tracking-widest mt-1">Assign eligible members for: <span className="text-white italic">{activeWhitelistPrize?.name}</span></div>
+          </DialogHeader>
+          
+          <div className="p-6 shrink-0 border-b border-white/5">
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+              <Input 
+                placeholder="Find members to whitelist..." 
+                value={prizeSearchQuery}
+                onChange={(e) => setPrizeSearchQuery(e.target.value)}
+                className="bg-white/5 border-white/10 pl-12 h-12 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <ScrollArea className="flex-1 p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {employees?.filter(e => 
+                e.name.toLowerCase().includes(prizeSearchQuery.toLowerCase()) || 
+                e.id.includes(prizeSearchQuery)
+              ).map(emp => {
+                const isSelected = activeWhitelistPrize?.eligibleEmployeeIds?.includes(emp.id);
+                return (
+                  <div 
+                    key={emp.id} 
+                    onClick={() => toggleWhitelistMember(emp.id)}
+                    className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between ${isSelected ? 'border-primary bg-primary/10' : 'border-white/5 bg-white/5 hover:border-white/20'}`}
+                  >
+                    <div className="flex items-center gap-3 overflow-hidden">
+                      <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 shrink-0">
+                         <Image src={emp.imageUrl || `https://picsum.photos/seed/${emp.id}/100/100`} alt="" width={32} height={32} className="object-cover" />
+                      </div>
+                      <div className="overflow-hidden">
+                        <div className="text-xs font-black text-white truncate">{emp.name}</div>
+                        <div className="text-[9px] text-white/40 uppercase font-bold">#{emp.id} • {emp.department}</div>
+                      </div>
+                    </div>
+                    {isSelected && <Check className="w-4 h-4 text-primary shrink-0" />}
+                  </div>
+                );
+              })}
+            </div>
+          </ScrollArea>
+
+          <DialogFooter className="p-6 border-t border-white/5 bg-black/40">
+            <Button onClick={() => setIsWhitelistDialogOpen(false)} className="w-full h-12 bg-white/5 border border-white/10 font-black uppercase tracking-widest rounded-xl">Close Manager</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
   );
 }
+
