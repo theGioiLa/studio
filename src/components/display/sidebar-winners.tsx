@@ -52,11 +52,11 @@ export function SidebarWinners({ winners }: { winners: any[] }) {
               {/* Hiển thị Position và Department trên 2 dòng */}
               <div className="flex flex-col gap-0.5">
                 {winner.title && (
-                  <div className="text-[10px] text-primary font-black uppercase tracking-widest truncate">
+                  <div className="text-[9px] text-muted-foreground uppercase font-bold tracking-widest truncate">
                     {winner.title}
                   </div>
                 )}
-                <div className="text-[9px] text-muted-foreground uppercase font-bold tracking-widest truncate">
+                <div className="text-[10px] text-primary font-black uppercase tracking-widest truncate">
                   {winner.department || "MytelPay"}
                 </div>
               </div>
