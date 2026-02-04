@@ -505,20 +505,20 @@ export default function DisplayPage() {
           <div className="w-[35%] flex flex-col border-r border-white/10 relative z-10 bg-black/40 backdrop-blur-md">
             <div className="p-12 flex-1 flex flex-col justify-center items-center text-center space-y-12">
                {/* Block 1: Header */}
-               <div className="space-y-6">
+               <DialogHeader className="space-y-6 flex flex-col items-center text-center sm:text-center">
                  <motion.div
                    animate={{ scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }}
                    transition={{ duration: 4, repeat: Infinity }}
                  >
                    <Sparkles className="w-24 h-24 text-secondary mx-auto" />
                  </motion.div>
-                 <h2 className="text-6xl font-black italic uppercase text-white drop-shadow-[0_0_30px_rgba(255,215,0,0.6)] tracking-tighter leading-none">
+                 <DialogTitle className="text-6xl font-black italic uppercase text-white drop-shadow-[0_0_30px_rgba(255,215,0,0.6)] tracking-tighter leading-none">
                    GRAND GALA REVIEW
-                 </h2>
-                 <p className="text-secondary font-black uppercase tracking-[0.4em] text-xl">
+                 </DialogTitle>
+                 <DialogDescription className="text-secondary font-black uppercase tracking-[0.4em] text-xl">
                    YEAR-END AWARDS 2025
-                 </p>
-               </div>
+                 </DialogDescription>
+               </DialogHeader>
 
                {/* Block 3: Message */}
                <motion.div 
