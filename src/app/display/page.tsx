@@ -67,7 +67,7 @@ interface Prize {
 }
 
 function FireworksEffect() {
-  const particles = Array.from({ length: 24 });
+  const particles = Array.from({ length: 30 });
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden">
       {particles.map((_, i) => (
@@ -82,35 +82,35 @@ function FireworksEffect() {
           animate={{ 
             x: `${Math.random() * 100}%`, 
             y: `${Math.random() * 100}%`, 
-            scale: [0, 1, 0.5, 0], 
+            scale: [0, 1.5, 1, 0], 
             opacity: [0, 1, 0.8, 0] 
           }}
           transition={{ 
-            duration: 3 + Math.random() * 2, 
+            duration: 3 + Math.random() * 3, 
             repeat: Infinity, 
             delay: Math.random() * 5,
             ease: "easeOut" 
           }}
-          className="absolute w-2 h-2 rounded-full"
+          className="absolute w-3 h-3 rounded-full"
           style={{ 
-            backgroundColor: i % 2 === 0 ? '#FFD700' : '#ED008C',
-            boxShadow: `0 0 15px ${i % 2 === 0 ? '#FFD700' : '#ED008C'}` 
+            backgroundColor: i % 3 === 0 ? '#FFD700' : i % 3 === 1 ? '#ED008C' : '#FFFFFF',
+            boxShadow: `0 0 20px ${i % 3 === 0 ? '#FFD700' : i % 3 === 1 ? '#ED008C' : '#FFFFFF'}` 
           }}
         />
       ))}
-      {Array.from({ length: 12 }).map((_, i) => (
+      {Array.from({ length: 15 }).map((_, i) => (
         <motion.div
           key={`star-${i}`}
           initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 1, 0], scale: [0.5, 1.2, 0.5] }}
-          transition={{ duration: 2, repeat: Infinity, delay: i * 0.5 }}
+          animate={{ opacity: [0, 1, 0], scale: [0.5, 1.5, 0.5] }}
+          transition={{ duration: 2.5, repeat: Infinity, delay: i * 0.4 }}
           className="absolute"
           style={{ 
             top: `${Math.random() * 100}%`, 
             left: `${Math.random() * 100}%` 
           }}
         >
-          <Star className="w-6 h-6 text-secondary fill-secondary blur-[1px]" />
+          <Star className="w-8 h-8 text-secondary fill-secondary blur-[1px]" />
         </motion.div>
       ))}
     </div>
@@ -496,65 +496,69 @@ export default function DisplayPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Final Summary Dialog - ENHANCED */}
+      {/* Final Summary Dialog - REDESIGNED FOR IMPACT */}
       <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
-        <DialogContent className="bg-[#0a0005] border-secondary/50 shadow-[0_0_150px_rgba(255,215,0,0.3)] max-w-5xl p-0 overflow-hidden border-2 rounded-[4rem] flex flex-col h-[92vh] z-[100]">
+        <DialogContent className="bg-[#0a0005] border-secondary/50 shadow-[0_0_200px_rgba(255,215,0,0.3)] max-w-6xl p-0 overflow-hidden border-2 rounded-[4rem] flex flex-col h-[92vh] z-[100]">
           <FireworksEffect />
           
-          <DialogHeader className="p-12 border-b border-white/5 bg-gradient-to-b from-secondary/20 to-transparent shrink-0 relative z-10">
-            <div className="flex flex-col items-center gap-6">
+          <DialogHeader className="p-10 border-b border-white/5 bg-gradient-to-b from-secondary/20 to-transparent shrink-0 relative z-10">
+            <div className="flex flex-col items-center gap-4">
               <motion.div
-                animate={{ scale: [1, 1.2, 1], rotate: [0, 5, -5, 0] }}
+                animate={{ scale: [1, 1.3, 1], rotate: [0, 10, -10, 0] }}
                 transition={{ duration: 4, repeat: Infinity }}
               >
-                <Sparkles className="w-16 h-16 text-secondary" />
+                <Sparkles className="w-20 h-20 text-secondary" />
               </motion.div>
-              <DialogTitle className="text-6xl font-black italic uppercase text-white drop-shadow-[0_0_20px_rgba(255,215,0,0.5)] text-center tracking-tighter">
+              <DialogTitle className="text-7xl font-black italic uppercase text-white drop-shadow-[0_0_30px_rgba(255,215,0,0.6)] text-center tracking-tighter">
                 GRAND GALA REVIEW
               </DialogTitle>
-              <DialogDescription className="text-secondary font-black uppercase tracking-[0.6em] text-sm">
+              <DialogDescription className="text-secondary font-black uppercase tracking-[0.8em] text-lg">
                 YEAR-END AWARDS 2025
               </DialogDescription>
             </div>
           </DialogHeader>
 
-          <ScrollArea className="flex-1 p-12 relative z-10">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-10">
+          <ScrollArea className="flex-1 p-14 relative z-10">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
               {winners?.map((winner: any) => (
                 <motion.div 
                   key={winner.id} 
-                  initial={{ opacity: 0, y: 30 }}
-                  whileInView={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
                   viewport={{ once: true }}
-                  className="bg-white/10 border border-white/20 rounded-[2.5rem] p-8 flex flex-col items-center text-center group hover:bg-white/20 transition-all hover:scale-105 duration-300 shadow-2xl"
+                  className="bg-white/5 border-2 border-white/10 rounded-[3rem] p-6 flex flex-col items-center text-center group hover:bg-white/15 hover:border-primary/50 transition-all duration-300 shadow-2xl"
                 >
-                  <div className="relative w-36 h-36 rounded-3xl overflow-hidden mb-6 border-4 border-primary/40 shadow-2xl">
+                  <div className="relative w-40 h-40 rounded-[2.5rem] overflow-hidden mb-6 border-4 border-primary/60 shadow-[0_0_30px_rgba(237,0,140,0.3)] group-hover:scale-110 transition-transform">
                     <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
-                    <div className="absolute top-0 right-0 bg-secondary text-black w-12 h-12 flex items-center justify-center text-2xl rounded-bl-2xl font-black shadow-[0_0_15px_rgba(0,0,0,0.5)] z-10">
+                    <div className="absolute top-0 right-0 bg-secondary text-black w-14 h-14 flex items-center justify-center text-3xl rounded-bl-[1.5rem] font-black shadow-xl z-10">
                       {winner.prizeIcon || '🎁'}
                     </div>
                   </div>
-                  <h3 className="font-black text-white uppercase italic text-lg mb-2 truncate w-full tracking-tight">{winner.name}</h3>
-                  <p className="text-xs text-primary font-black uppercase tracking-[0.2em] truncate w-full">{winner.prizeName}</p>
+                  <h3 className="font-black text-white uppercase italic text-xl mb-2 w-full tracking-tight leading-none truncate">{winner.name}</h3>
+                  <div className="px-4 py-1 bg-primary/20 border border-primary/30 rounded-full">
+                    <p className="text-[10px] text-primary font-black uppercase tracking-[0.2em]">{winner.prizeName}</p>
+                  </div>
                 </motion.div>
               ))}
             </div>
           </ScrollArea>
 
-          <DialogFooter className="p-12 border-t border-white/10 bg-black/60 shrink-0 relative z-10">
-            <div className="flex flex-col items-center w-full gap-10">
-              <motion.p 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="text-center text-white font-black italic text-3xl leading-snug max-w-4xl px-6 drop-shadow-lg"
+          <DialogFooter className="p-12 border-t border-white/10 bg-black/80 shrink-0 relative z-10">
+            <div className="flex flex-col items-center w-full gap-8">
+              <motion.div 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-center"
               >
-                "Congratulations to all winners! Thank you to the Board of Directors and everyone for joining MytelPay in 2025. Looking forward to an even more amazing 2026!"
-              </motion.p>
+                <h2 className="text-white font-black italic text-5xl leading-tight max-w-5xl px-10 drop-shadow-2xl tracking-tighter">
+                  "Congratulations to <span className="text-secondary glow-gold">all winners!</span> Thank you to the Board of Directors and everyone for joining MytelPay in 2025. Looking forward to an even more amazing 2026!"
+                </h2>
+              </motion.div>
               <Button 
                 onClick={() => setShowSummaryDialog(false)}
-                className="px-16 h-16 bg-white/5 border-2 border-white/20 hover:bg-white/10 text-white font-black uppercase italic tracking-[0.3em] rounded-full transition-all text-sm"
+                className="px-20 h-16 bg-white/5 border-2 border-white/20 hover:bg-white/10 text-white font-black uppercase italic tracking-[0.5em] rounded-full transition-all text-sm"
               >
-                CLOSE SUMMARY
+                CLOSE REVIEW
               </Button>
             </div>
           </DialogFooter>
