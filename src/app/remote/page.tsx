@@ -15,9 +15,9 @@ import {
   useUser,
   initiateAnonymousSignIn
 } from '@/firebase';
-import { doc, collection, query, orderBy } from 'firebase/firestore';
+import { doc, collection } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles, AlertTriangle, Coins, Home, CheckCircle, Star } from 'lucide-react';
+import { Trophy, ArrowLeft, Crown, Loader2, Sparkles, Home, CheckCircle, Star, Key } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -73,21 +73,26 @@ function RemoteContent() {
   const { data: vipUsage } = useDoc<VipUsage>(vipUsageRef);
 
   // Fetch winner data specifically for the reveal state
-  const winnerRef = useMemoFirebase(() => gameState?.currentWinnerId ? doc(db, 'employees', gameState.currentWinnerId) : null, [db, gameState?.currentWinnerId]);
-  const { data: winnerData } = useDoc<Employee>(winnerRef);
+  const winnerRef = useMemoFirebase(() => 
+    gameState?.currentWinnerId ? doc(db, 'employees', gameState.currentWinnerId) : null
+  , [db, gameState?.currentWinnerId]);
+  
+  const { data: winnerData, isLoading: isWinnerLoading } = useDoc<Employee>(winnerRef);
 
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
 
+  // Synchronize optimistic state with server state
   useEffect(() => {
-    const isActuallyActive = gameState?.isSpinning || !!gameState?.currentWinnerId || gameState?.showResult;
-    if (!isActuallyActive) {
+    // Only reset optimistic spinning if we are truly back to IDLE
+    if (!gameState?.isSpinning && !gameState?.showResult && !gameState?.currentWinnerId) {
       setIsOptimisticSpinning(false);
-    } else {
+    } else if (gameState?.isSpinning || gameState?.showResult) {
       setIsOptimisticSpinning(true);
     }
-  }, [gameState?.isSpinning, gameState?.currentWinnerId, gameState?.showResult]);
+  }, [gameState?.isSpinning, gameState?.showResult, gameState?.currentWinnerId]);
 
+  // Handle the 5s delay for the quota message
   useEffect(() => {
     let timer: NodeJS.Timeout;
     
@@ -127,7 +132,9 @@ function RemoteContent() {
     if (navigator.vibrate) navigator.vibrate(200);
   
     setDocumentNonBlocking(doc(db, 'vipUsage', loggedInVip.id), {
-      spinCount: (vipUsage?.spinCount || 0) + 1
+      id: loggedInVip.id,
+      spinCount: (vipUsage?.spinCount || 0) + 1,
+      maxSpins: vipUsage?.maxSpins || 0
     }, { merge: true });
 
     updateDocumentNonBlocking(gameStateRef, {
@@ -207,7 +214,7 @@ function RemoteContent() {
         <AnimatePresence mode="wait">
           {!isMyTurn ? (
             <motion.div key="wait" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-white/5 backdrop-blur-2xl rounded-[3rem] border-2 border-primary/20 flex flex-col items-center w-full">
-               <Lock className="w-16 h-16 text-primary/40 mb-6" />
+               <Loader2 className="w-16 h-16 text-primary/40 mb-6 animate-spin" />
                <h2 className="text-2xl font-black text-white uppercase italic mb-2">Locked</h2>
                <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Waiting for MC authorization...</p>
             </motion.div>
@@ -223,7 +230,7 @@ function RemoteContent() {
                 <div className="absolute inset-0 bg-secondary blur-3xl opacity-20 animate-pulse" />
                 <Trophy className="w-20 h-20 text-secondary relative z-10 animate-bounce" />
               </div>
-              <h2 className="text-xl font-black text-white uppercase italic mb-6 tracking-widest">We Have a Winner!</h2>
+              <h2 className="text-xl font-black text-white uppercase italic mb-6 tracking-widest">Winner Found!</h2>
               
               <div className="relative w-48 h-48 rounded-[2.5rem] overflow-hidden border-4 border-secondary shadow-2xl mb-6">
                 <Image 
@@ -245,7 +252,7 @@ function RemoteContent() {
                 </div>
               </div>
             </motion.div>
-          ) : isOptimisticSpinning ? (
+          ) : (gameState?.isSpinning || isOptimisticSpinning) ? (
             <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center w-full">
               <div className="relative w-64 h-64 flex items-center justify-center mb-10">
                 <Loader2 className="w-full h-full text-primary animate-spin opacity-20" />
