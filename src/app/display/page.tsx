@@ -494,33 +494,21 @@ export default function DisplayPage() {
 
       {/* Winner Reveal Dialog - Optimized for impactful presentation */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-[#2D001C] border-[#FBAE17]/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-lg p-0 overflow-hidden border-2 rounded-[3.5rem] z-[100] outline-none">
-          <DialogHeader className="p-6 border-b border-white/5 bg-[#4A002E]">
-            <DialogTitle className="text-2xl font-black italic uppercase text-white text-center tracking-tighter">WINNER REVEALED!</DialogTitle>
-            <DialogDescription className="text-white/80 text-center font-bold uppercase tracking-widest text-[9px] mt-1">GALA EXCELLENCE AWARD</DialogDescription>
+        <DialogContent className="bg-[#2D001C] border-[#FBAE17]/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-sm p-0 overflow-hidden border-2 rounded-[3rem] z-[100] outline-none">
+          <DialogHeader className="p-4 border-b border-white/5 bg-[#4A002E]">
+            <DialogTitle className="text-xl font-black italic uppercase text-white text-center tracking-tighter">WINNER REVEALED!</DialogTitle>
+            <DialogDescription className="text-white/80 text-center font-bold uppercase tracking-widest text-[8px] mt-0.5">GALA EXCELLENCE AWARD</DialogDescription>
           </DialogHeader>
           
-          <div className="relative p-10 flex flex-col items-center text-center">
-            <div className="mb-8 flex flex-col items-center">
-               <Trophy className="w-14 h-14 text-[#FBAE17] mb-4 drop-shadow-[0_0_15px_rgba(251,174,23,0.6)]" />
-               <h2 className="text-3xl font-black italic uppercase text-white mb-6">CONGRATS!</h2>
-               
-               {/* Prize Badge - Refined Yellow Pill Layout */}
-               {currentPrizeTier && (
-                 <div className="relative group">
-                   <div className="absolute inset-0 bg-[#FBAE17] blur-3xl opacity-30 group-hover:opacity-50 transition-opacity" />
-                   <div className="relative inline-flex items-center gap-6 px-12 py-5 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter shadow-2xl scale-110 mb-4 border-b-4 border-black/10">
-                     <span className="text-5xl drop-shadow-md">{currentPrizeTier.icon}</span>
-                     <span className="w-px h-10 bg-black/20 mx-2" />
-                     <span className="text-4xl italic drop-shadow-sm">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
-                   </div>
-                 </div>
-               )}
+          <div className="relative p-6 flex flex-col items-center text-center">
+            <div className="mb-4 flex flex-col items-center">
+               <Trophy className="w-10 h-10 text-[#FBAE17] mb-2 drop-shadow-[0_0_10px_rgba(251,174,23,0.6)]" />
+               <h2 className="text-2xl font-black italic uppercase text-white mb-4">CONGRATS!</h2>
             </div>
 
-            <div className="flex flex-col items-center mt-4">
+            <div className="flex flex-col items-center w-full">
                 {/* Winner Photo - Rounded with magenta glow */}
-                <div className="relative w-52 h-52 rounded-[2.5rem] overflow-hidden border-4 border-[#ED008C]/40 shadow-[0_0_40px_rgba(237,0,140,0.3)] mb-8">
+                <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-[#ED008C]/40 shadow-[0_0_30px_rgba(237,0,140,0.3)] mb-4">
                   {capturedWinner && (
                     <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
                   )}
@@ -531,27 +519,39 @@ export default function DisplayPage() {
                 <motion.div 
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="flex flex-col items-center gap-3"
+                  className="flex flex-col items-center gap-2 mb-6"
                 >
-                  <h2 className="text-4xl font-black text-[#FBAE17] uppercase italic tracking-tighter drop-shadow-[0_0_20px_rgba(251,174,23,0.4)]">
+                  <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic tracking-tighter drop-shadow-[0_0_15px_rgba(251,174,23,0.4)] px-4 leading-tight">
                     {capturedWinner?.name}
                   </h2>
                   <div className="relative">
-                    <div className="relative text-[10px] text-white/90 font-black uppercase tracking-[0.25em] bg-black/40 backdrop-blur-md border border-white/10 px-8 py-2.5 rounded-full shadow-xl">
-                      {capturedWinner?.department} <span className="text-[#ED008C] mx-3">•</span> {capturedWinner?.title}
+                    <div className="relative text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 backdrop-blur-md border border-white/10 px-6 py-2 rounded-full shadow-xl">
+                      {capturedWinner?.department} <span className="text-[#ED008C] mx-2">•</span> {capturedWinner?.title}
                     </div>
                   </div>
                 </motion.div>
+
+                {/* Prize Badge - Scaled down and positioned below winner info */}
+                {currentPrizeTier && (
+                  <div className="relative group mb-8">
+                    <div className="absolute inset-0 bg-[#FBAE17] blur-2xl opacity-20 group-hover:opacity-40 transition-opacity" />
+                    <div className="relative inline-flex items-center gap-4 px-8 py-3 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter shadow-xl border-b-2 border-black/10">
+                      <span className="text-3xl drop-shadow-sm">{currentPrizeTier.icon}</span>
+                      <span className="w-px h-6 bg-black/20" />
+                      <span className="text-2xl italic drop-shadow-sm">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
+                    </div>
+                  </div>
+                )}
             </div>
 
-            <div className="mt-12 w-full">
+            <div className="w-full">
               <Button 
                 onClick={closeWinnerDialog} 
                 disabled={countdown > 0}
-                className="w-full h-16 text-lg text-white font-black bg-[#ED008C] hover:bg-[#ED008C]/90 shadow-[0_0_30px_rgba(237,0,140,0.4)] uppercase italic tracking-widest rounded-3xl gap-3 disabled:opacity-70 border-b-4 border-black/20 active:translate-y-0.5 active:border-b-2 transition-all"
+                className="w-full h-14 text-sm text-white font-black bg-[#ED008C] hover:bg-[#ED008C]/90 shadow-[0_0_20px_rgba(237,0,140,0.4)] uppercase italic tracking-widest rounded-2xl gap-2 disabled:opacity-70 border-b-4 border-black/20 active:translate-y-0.5 active:border-b-2 transition-all"
               >
                 {countdown > 0 ? (
-                  <><Clock className="w-5 h-5 animate-spin" /> {countdown}S</>
+                  <><Clock className="w-4 h-4 animate-spin" /> {countdown}S</>
                 ) : (
                   "CONTINUE CELEBRATION"
                 )}
