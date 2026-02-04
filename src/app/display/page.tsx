@@ -46,24 +46,24 @@ import Image from 'next/image';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { motion } from 'framer-motion';
 
-interface Employee {
-  id: string;
-  name: string;
-  title: string;
-  department: string;
-  imageUrl: string;
-  status: 'available' | 'won';
-  role: string;
-}
-
-interface Prize {
-  id: string;
-  name: string;
-  icon: string;
-  valueMMK: number;
-  quantity: number;
-  rank: number;
-  eligibleEmployeeIds?: string[];
+function MytelPayLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="100" height="100" rx="35" fill="currentColor" />
+      <path d="M30 65V48C30 42 34 38 39 38C44 38 47 41 49 45C51 41 54 38 59 38C64 38 68 42 68 48V65" stroke="white" strokeWidth="8" strokeLinecap="round" />
+      {/* Top dots */}
+      <circle cx="20" cy="30" r="2.5" fill="white" />
+      <circle cx="30" cy="22" r="3" fill="white" />
+      <circle cx="42" cy="18" r="3.5" fill="white" />
+      <circle cx="55" cy="18" r="3.5" fill="white" />
+      <circle cx="67" cy="22" r="3" fill="white" />
+      {/* Bottom dots */}
+      <circle cx="78" cy="72" r="4" fill="white" />
+      <circle cx="68" cy="80" r="3.5" fill="white" />
+      <circle cx="56" cy="85" r="3" fill="white" />
+      <circle cx="44" cy="87" r="2.5" fill="white" />
+    </svg>
+  );
 }
 
 function FireworksEffect() {
@@ -341,9 +341,9 @@ export default function DisplayPage() {
       <Toaster />
       <header className="px-8 py-4 flex justify-between items-center border-b border-white/5 bg-black/60 backdrop-blur-3xl z-40 shrink-0">
         <div className="flex items-center gap-4 w-[300px]">
-          <div className="w-12 h-12 relative">
-            <div className="absolute inset-0 bg-primary rounded-full blur-xl opacity-30 animate-pulse" />
-            <div className="w-full h-full border-2 border-primary rounded-full flex items-center justify-center font-black text-primary bg-black text-xl shadow-[0_0_20px_rgba(237,0,140,0.5)]">M</div>
+          <div className="w-14 h-14 relative shrink-0">
+            <div className="absolute inset-0 bg-primary rounded-2xl blur-xl opacity-30 animate-pulse" />
+            <MytelPayLogo className="w-full h-full text-primary relative z-10 drop-shadow-[0_0_15px_rgba(237,0,140,0.6)]" />
           </div>
           <div>
             <h1 className="text-2xl font-black tracking-tighter text-white uppercase italic leading-none">MytelPay Gala</h1>
