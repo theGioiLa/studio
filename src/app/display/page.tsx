@@ -468,11 +468,6 @@ export default function DisplayPage() {
                   )}>
                     {gameState?.isSpinning ? "Spinning for Glory" : "Waiting for VIP Signal"}
                   </div>
-                  {currentPrizeTier && (
-                    <div className="px-8 py-2 bg-secondary/10 border-2 border-secondary/30 text-secondary rounded-full font-black uppercase text-xs tracking-widest glow-gold">
-                      Current: {currentPrizeTier.icon} {currentPrizeTier.name}
-                    </div>
-                  )}
                 </div>
                </div>
              )}
