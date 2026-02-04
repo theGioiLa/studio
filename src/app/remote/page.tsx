@@ -16,7 +16,7 @@ import {
 } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles, AlertTriangle, Coins, Home } from 'lucide-react';
+import { Trophy, ArrowLeft, Lock, Key, CheckCircle2, Crown, Loader2, Sparkles, AlertTriangle, Coins, Home, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -44,6 +44,7 @@ function RemoteContent() {
   const [loggedInVip, setLoggedInVip] = useState<{ id: string; name: string; role: string } | null>(null);
   const [loginError, setLoginError] = useState('');
   const [isOptimisticSpinning, setIsOptimisticSpinning] = useState(false);
+  const [showDelayedQuota, setShowDelayedQuota] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -71,6 +72,26 @@ function RemoteContent() {
       setIsOptimisticSpinning(true);
     }
   }, [gameState?.isSpinning, gameState?.currentWinnerId, gameState?.showResult]);
+
+  // Handle the 5-second delay for the quota reached message
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    
+    // When a result is shown and it was the last spin
+    if (gameState?.showResult && !hasSpinsLeft && isMyTurn) {
+      timer = setTimeout(() => {
+        setShowDelayedQuota(true);
+      }, 5000);
+    } 
+    // If it's a fresh turn or we still have spins, hide the delayed quota
+    else if (hasSpinsLeft) {
+      setShowDelayedQuota(false);
+    }
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [gameState?.showResult, hasSpinsLeft, isMyTurn]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,7 +130,7 @@ function RemoteContent() {
   if (!loggedInVip) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm py-12">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-sm:px-4 max-w-sm py-12">
           <div className="w-24 h-24 bg-primary/10 rounded-full flex items-center justify-center mb-8 border-2 border-primary/20 mx-auto shadow-[0_0_30px_rgba(237,0,140,0.2)]">
             <Crown className="w-10 h-10 text-primary" />
           </div>
@@ -160,29 +181,23 @@ function RemoteContent() {
           <Crown className="w-4 h-4 text-secondary" />
           <span className="text-secondary font-black uppercase tracking-widest text-[11px]">{loggedInVip.role}</span>
         </div>
-        <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter leading-tight">{loggedInVip.name}</h1>
+        <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter leading-tight px-4">{loggedInVip.name}</h1>
         
         <div className="mt-4 flex items-center gap-4">
           <div className="px-4 py-1.5 bg-white/5 rounded-full border border-white/10">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Remaining Spins: </span>
-            <span className="text-secondary font-black ml-2">{(vipUsage?.maxSpins || 0) - (vipUsage?.spinCount || 0)}</span>
+            <span className="text-secondary font-black ml-2">{Math.max(0, (vipUsage?.maxSpins || 0) - (vipUsage?.spinCount || 0))}</span>
           </div>
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md relative z-10">
+      <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md relative z-10 px-4">
         <AnimatePresence mode="wait">
           {!isMyTurn ? (
             <motion.div key="wait" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-white/5 backdrop-blur-2xl rounded-[3rem] border-2 border-primary/20 flex flex-col items-center w-full">
                <Lock className="w-16 h-16 text-primary/40 mb-6" />
                <h2 className="text-2xl font-black text-white uppercase italic mb-2">Locked</h2>
                <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Waiting for MC authorization...</p>
-            </motion.div>
-          ) : !hasSpinsLeft ? (
-            <motion.div key="quota" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-destructive/10 backdrop-blur-2xl rounded-[3rem] border-2 border-destructive/20 flex flex-col items-center w-full">
-               <AlertTriangle className="w-16 h-16 text-destructive mb-6" />
-               <h2 className="text-2xl font-black text-white uppercase italic mb-2">Quota Reached</h2>
-               <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Max spin quota reached.</p>
             </motion.div>
           ) : isOptimisticSpinning ? (
             <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center w-full">
@@ -192,6 +207,12 @@ function RemoteContent() {
                 <Sparkles className="absolute w-20 h-20 text-secondary animate-pulse" />
               </div>
               <div className="text-primary text-4xl font-black italic uppercase animate-pulse">Spinning...</div>
+            </motion.div>
+          ) : (!hasSpinsLeft || showDelayedQuota) ? (
+            <motion.div key="quota" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center p-12 bg-secondary/10 backdrop-blur-2xl rounded-[3rem] border-2 border-secondary/20 flex flex-col items-center w-full shadow-[0_0_50px_rgba(255,215,0,0.1)]">
+               <CheckCircle className="w-16 h-16 text-secondary mb-6" />
+               <h2 className="text-2xl font-black text-white uppercase italic mb-2 tracking-tighter">Session Complete</h2>
+               <p className="text-white/80 text-[11px] font-bold uppercase tracking-[0.15em] leading-relaxed">Thank you VVIP for completing your allocated spins.</p>
             </motion.div>
           ) : (
             <motion.button
