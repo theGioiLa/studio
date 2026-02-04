@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/dialog";
 import Image from 'next/image';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence as FramerAnimatePresence } from 'framer-motion';
 
 /**
  * Official MytelPay Logo Component
@@ -344,40 +344,6 @@ export default function DisplayPage() {
     winnerDialogTriggeredRef.current = null;
   };
 
-  const handleReset = useCallback(async () => {
-    setIsResetting(true);
-    try {
-      const winnersSnap = await getDocs(collection(db, 'winners'));
-      for (const w of winnersSnap.docs) {
-        deleteDocumentNonBlocking(doc(db, 'winners', w.id));
-      }
-      
-      const employeesSnap = await getDocs(collection(db, 'employees'));
-      for (const e of employeesSnap.docs) {
-        updateDocumentNonBlocking(doc(db, 'employees', e.id), { status: 'available' });
-      }
-      
-      updateDocumentNonBlocking(gameStateRef, { 
-        isSpinning: false, 
-        showResult: false, 
-        triggerBy: '', 
-        currentWinnerId: '', 
-        lastUpdate: Date.now() 
-      });
-      
-      setShowWinnerDialog(false);
-      setShowSummaryDialog(false);
-      setCapturedWinner(null);
-      processingLockRef.current = false;
-      winnerDialogTriggeredRef.current = null;
-      toast({ title: "Session Reset Successful" });
-    } catch (err) {
-      toast({ variant: "destructive", title: "Reset Failed" });
-    } finally {
-      setTimeout(() => setIsResetting(false), 1000);
-    }
-  }, [db, gameStateRef, toast]);
-
   if (gameState === undefined) return (
     <div className="h-screen bg-background flex flex-col items-center justify-center gap-8">
       <div className="w-24 h-24 relative">
@@ -529,10 +495,29 @@ export default function DisplayPage() {
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent" />
                 </div>
-                <h2 className="text-3xl font-black text-gold uppercase italic mb-1 tracking-tighter">{capturedWinner?.name}</h2>
-                <div className="text-[9px] text-white/40 font-black uppercase tracking-[0.3em] bg-white/5 px-4 py-1 rounded-full">{capturedWinner?.department} • {capturedWinner?.title}</div>
+                
+                {/* Enhanced Winner Name Section */}
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5 }}
+                  className="flex flex-col items-center gap-2"
+                >
+                  <div className="flex items-center gap-3">
+                    <MytelPayLogo className="w-8 h-8 drop-shadow-[0_0_10px_rgba(237,0,140,0.6)]" />
+                    <h2 className="text-4xl font-black text-gold uppercase italic tracking-tighter drop-shadow-[0_0_25px_rgba(237,0,140,0.5)]">
+                      {capturedWinner?.name}
+                    </h2>
+                  </div>
+                  <div className="relative group/pill">
+                    <div className="absolute inset-0 bg-primary/20 blur-md rounded-full opacity-0 group-hover/pill:opacity-100 transition-opacity" />
+                    <div className="relative text-[10px] text-white/80 font-black uppercase tracking-[0.3em] bg-black/40 backdrop-blur-md border border-white/10 px-6 py-2 rounded-full shadow-2xl">
+                      {capturedWinner?.department} <span className="text-primary mx-2">•</span> {capturedWinner?.title}
+                    </div>
+                  </div>
+                </motion.div>
             </div>
-            <div className="mt-8 w-full">
+            <div className="mt-10 w-full">
               <Button 
                 onClick={closeWinnerDialog} 
                 disabled={countdown > 0}
