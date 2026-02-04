@@ -250,7 +250,7 @@ export default function DisplayPage() {
             <AlertDialogContent className="bg-card border-primary/20">
               <AlertDialogHeader><AlertDialogTitle>Confirm Session Reset</AlertDialogTitle></AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel className="bg-white/5 border-white/10">Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={handleReset} className="bg-primary hover:bg-primary/90">Confirm</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -282,8 +282,6 @@ export default function DisplayPage() {
           <div className="relative p-6 flex flex-col items-center">
             {currentPrizeTier && (
               <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter mb-8 w-full h-14">
-                <span className="text-2xl">{currentPrizeTier.icon}</span>
-                <span className="w-px h-6 bg-black/20" />
                 <span className="text-xl italic">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
               </div>
             )}
@@ -291,7 +289,6 @@ export default function DisplayPage() {
               {capturedWinner && <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />}
             </div>
             <div className="flex items-center gap-2 mb-2">
-              <MytelPayLogo className="w-6 h-6" />
               <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic text-center drop-shadow-[0_0_10px_rgba(251,174,23,0.4)]">{capturedWinner?.name}</h2>
             </div>
             <div className="text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-2 rounded-full border border-white/10 mb-6">{capturedWinner?.department} • {capturedWinner?.title}</div>

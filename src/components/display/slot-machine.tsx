@@ -44,7 +44,7 @@ const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isSt
           alt={emp.name} 
           fill 
           className={cn(
-            "object-cover transition-all duration-300", 
+            "transition-all duration-300", 
             (isSpinning || isStopping) && "blur-[1px] opacity-80"
           )}
           sizes="260px"
@@ -67,6 +67,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
   const [showWinnerUI, setShowWinnerUI] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const stopInitiatedRef = useRef<string | null>(null);
+  const currentXRef = useRef(0);
   
   const itemWidth = 280; // 260px width + 20px gap
   
@@ -86,11 +87,12 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         setShowWinnerUI(false);
         setIsStopping(false);
         
+        // Start infinite linear spin from current position
         controls.start({
-          x: [0, -fullLoopWidth],
+          x: [currentXRef.current, currentXRef.current - fullLoopWidth],
           transition: {
             x: {
-              duration: 2.5, // Smoother linear spin
+              duration: 2.5,
               ease: "linear",
               repeat: Infinity,
             }
@@ -107,15 +109,18 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
           
           const winnerIndex = employees.findIndex(e => e.id === winnerId);
           if (winnerIndex !== -1) {
+            // Pick a set far enough ahead to allow smooth deceleration
+            const currentOffset = Math.abs(currentXRef.current % fullLoopWidth);
             const targetSetIndex = 12; 
-            const stopOffset = 140; 
+            const stopOffset = 140; // Center offset
             const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth + stopOffset );
 
             controls.start({
               x: targetX,
               transition: {
-                duration: 6.0, 
-                ease: [0.15, 0, 0.1, 1],
+                duration: 6.0,
+                // Using a custom quartic-like ease-out for casino feel
+                ease: [0.22, 1, 0.36, 1],
               }
             }).then(() => {
               setShowWinnerUI(true);
@@ -130,6 +135,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
     } else if (!isSpinning && !winnerId) {
       controls.stop();
       controls.set({ x: 0 });
+      currentXRef.current = 0;
       setShowWinnerUI(false);
       setIsStopping(false);
       stopInitiatedRef.current = null;
@@ -163,6 +169,9 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
         animate={controls}
         initial={{ x: 0 }}
         style={{ willChange: "transform" }}
+        onUpdate={(latest: any) => {
+          if (latest.x !== undefined) currentXRef.current = latest.x;
+        }}
         className="flex items-center absolute h-full px-[50%] transform-gpu"
       >
         {repeatedEmployees.map((emp, idx) => (
