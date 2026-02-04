@@ -11,6 +11,7 @@ import {
   useMemoFirebase,
   setDocumentNonBlocking,
   updateDocumentNonBlocking,
+  deleteDocumentNonBlocking,
   useAuth,
   useUser,
   initiateAnonymousSignIn
@@ -34,6 +35,16 @@ import {
   DialogFooter,
   DialogDescription
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -58,7 +69,8 @@ import {
   Trash2,
   Home,
   CheckSquare,
-  Square
+  Square,
+  Filter
 } from 'lucide-react';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
@@ -127,12 +139,14 @@ export default function AdminPage() {
   const [isEmpDialogOpen, setIsEmpDialogOpen] = useState(false);
   const [isPrizeDialogOpen, setIsPrizeDialogOpen] = useState(false);
   const [isWhitelistDialogOpen, setIsWhitelistDialogOpen] = useState(false);
+  const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
   
   const [editingEmployee, setEditingEmployee] = useState<Partial<Employee>>({});
   const [editingPrize, setEditingPrize] = useState<Partial<Prize>>({});
   const [activeWhitelistPrizeId, setActiveWhitelistPrizeId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
   const [prizeSearchQuery, setPrizeSearchQuery] = useState('');
 
   useEffect(() => {
@@ -186,6 +200,13 @@ export default function AdminPage() {
     }, { merge: true });
     setIsEmpDialogOpen(false);
     toast({ title: "Member Saved" });
+  };
+
+  const handleDeleteEmployee = () => {
+    if (!employeeToDelete) return;
+    deleteDocumentNonBlocking(doc(db, 'employees', employeeToDelete.id));
+    setEmployeeToDelete(null);
+    toast({ title: "Member Deleted", description: "The employee record has been removed." });
   };
 
   const handleSavePrize = () => {
@@ -248,12 +269,14 @@ export default function AdminPage() {
 
   const filteredEmployees = useMemo(() => {
     if (!employees) return [];
-    return employees.filter(e => 
-      e.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      e.id.includes(searchQuery) ||
-      e.department.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [employees, searchQuery]);
+    return employees.filter(e => {
+      const matchesSearch = e.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+        e.id.includes(searchQuery) ||
+        e.department.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesRole = roleFilter === 'all' || e.role === roleFilter;
+      return matchesSearch && matchesRole;
+    });
+  }, [employees, searchQuery, roleFilter]);
 
   const employeesByRole = useMemo(() => {
     if (!employees) return {};
@@ -413,15 +436,34 @@ export default function AdminPage() {
 
           <TabsContent value="participants">
             <div className="bg-card/40 border border-white/5 rounded-[2.5rem] p-8 backdrop-blur-3xl">
-              <div className="flex justify-between items-center mb-8 gap-4">
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-                  <Input 
-                    placeholder="Search by ID, Name or Dept..." 
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="bg-white/5 border-white/10 pl-12 h-12 rounded-xl text-sm"
-                  />
+              <div className="flex justify-between items-center mb-8 gap-4 flex-wrap">
+                <div className="flex items-center gap-4 flex-1 min-w-[300px]">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+                    <Input 
+                      placeholder="Search Name or ID..." 
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="bg-white/5 border-white/10 pl-12 h-12 rounded-xl text-sm"
+                    />
+                  </div>
+                  <div className="w-48">
+                    <Select value={roleFilter} onValueChange={setRoleFilter}>
+                      <SelectTrigger className="bg-white/5 border-white/10 h-12 rounded-xl text-xs">
+                        <div className="flex items-center gap-2">
+                          <Filter className="w-3 h-3 text-white/40" />
+                          <SelectValue placeholder="All Roles" />
+                        </div>
+                      </SelectTrigger>
+                      <SelectContent className="bg-card border-white/10 text-white">
+                        <SelectItem value="all">All Roles</SelectItem>
+                        <SelectItem value="Super Admin">Super Admin</SelectItem>
+                        <SelectItem value="VVIP">VVIP</SelectItem>
+                        <SelectItem value="VIP">VIP</SelectItem>
+                        <SelectItem value="VIP1">VIP1</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
                 <Button onClick={() => { setEditingEmployee({ id: '', name: '', title: '', department: 'MytelPay', role: 'VIP', status: 'available' }); setIsEmpDialogOpen(true); }} className="h-12 px-8 bg-primary font-black uppercase italic tracking-widest rounded-xl">
                   <Plus className="w-4 h-4 mr-2" /> Add Member
@@ -469,7 +511,10 @@ export default function AdminPage() {
                           </span>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => { setEditingEmployee(emp); setIsEmpDialogOpen(true); }} className="hover:bg-primary/20 hover:text-primary"><Edit2 className="w-4 h-4" /></Button>
+                          <div className="flex justify-end gap-2">
+                            <Button variant="ghost" size="icon" onClick={() => { setEditingEmployee(emp); setIsEmpDialogOpen(true); }} className="hover:bg-primary/20 hover:text-primary"><Edit2 className="w-4 h-4" /></Button>
+                            <Button variant="ghost" size="icon" onClick={() => setEmployeeToDelete(emp)} className="hover:bg-destructive/20 hover:text-destructive"><Trash2 className="w-4 h-4" /></Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -576,6 +621,22 @@ export default function AdminPage() {
           <DialogFooter><Button onClick={handleSaveEmployee} className="w-full h-14 bg-primary font-black uppercase italic tracking-widest rounded-xl glow-pink">Save Changes</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!employeeToDelete} onOpenChange={(open) => !open && setEmployeeToDelete(null)}>
+        <AlertDialogContent className="bg-card border-white/10 text-white rounded-[2rem]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive font-black uppercase italic text-2xl tracking-tighter">Confirm Deletion</AlertDialogTitle>
+            <AlertDialogDescription className="text-white/60 font-bold">
+              Are you sure you want to remove <span className="text-white italic">{employeeToDelete?.name}</span> from the database? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-white/5 border-white/10 rounded-xl font-bold uppercase text-[10px] tracking-widest hover:bg-white/10 text-white">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteEmployee} className="bg-destructive text-white rounded-xl font-black uppercase italic tracking-widest glow-pink">Delete Permanently</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Prize Editor Dialog */}
       <Dialog open={isPrizeDialogOpen} onOpenChange={setIsPrizeDialogOpen}>
