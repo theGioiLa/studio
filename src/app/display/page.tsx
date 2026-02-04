@@ -347,19 +347,15 @@ export default function DisplayPage() {
   const handleReset = async () => {
     setIsResetting(true);
     try {
-      // 1. Clear winners
       const winnersSnap = await getDocs(collection(db, 'winners'));
       winnersSnap.forEach((d) => deleteDocumentNonBlocking(doc(db, 'winners', d.id)));
 
-      // 2. Reset employees status
       const employeesSnap = await getDocs(collection(db, 'employees'));
       employeesSnap.forEach((d) => updateDocumentNonBlocking(doc(db, 'employees', d.id), { status: 'available' }));
 
-      // 3. Clear VIP usage
       const usageSnap = await getDocs(collection(db, 'vipUsage'));
       usageSnap.forEach((d) => deleteDocumentNonBlocking(doc(db, 'vipUsage', d.id)));
 
-      // 4. Reset Game State
       setDocumentNonBlocking(gameStateRef, {
         isSpinning: false,
         showResult: false,
@@ -496,70 +492,73 @@ export default function DisplayPage() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-            {/* Sorted Winners for Sidebar */}
             <SidebarWinners winners={sortedWinners} />
           </div>
         </aside>
       </main>
 
-      {/* Winner Reveal Dialog */}
+      {/* Winner Reveal Dialog - Redesigned to match requested reference image */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
-        <DialogContent className="bg-card/95 border-secondary/50 shadow-[0_0_100px_rgba(247,148,29,0.2)] max-w-lg p-0 overflow-hidden border-2 rounded-[3rem] [&_button[aria-label='Close']]:hidden z-[100]">
-          <DialogHeader className="p-6 border-b border-white/5 bg-primary/10">
-            <DialogTitle className="text-2xl font-black italic uppercase text-white text-center tracking-tighter">Winner Revealed!</DialogTitle>
-            <DialogDescription className="text-white/60 text-center font-bold uppercase tracking-widest text-[10px] mt-1">Gala Excellence Award</DialogDescription>
+        <DialogContent className="bg-[#2D001C] border-[#FBAE17]/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-lg p-0 overflow-hidden border-2 rounded-[3.5rem] z-[100] outline-none">
+          <DialogHeader className="p-6 border-b border-white/5 bg-[#4A002E]">
+            <DialogTitle className="text-2xl font-black italic uppercase text-white text-center tracking-tighter">WINNER REVEALED!</DialogTitle>
+            <DialogDescription className="text-white/80 text-center font-bold uppercase tracking-widest text-[9px] mt-1">GALA EXCELLENCE AWARD</DialogDescription>
           </DialogHeader>
-          <div className="relative p-8 flex flex-col items-center text-center">
-            <div className="mb-6 flex flex-col items-center">
-               <Trophy className="w-12 h-12 text-secondary mb-4 drop-shadow-[0_0_20px_rgba(247,148,29,0.5)] animate-bounce mx-auto" />
-               <h2 className="text-3xl font-black italic uppercase text-white mb-4">CONGRATS!</h2>
+          
+          <div className="relative p-10 flex flex-col items-center text-center">
+            <div className="mb-8 flex flex-col items-center">
+               <Trophy className="w-14 h-14 text-[#FBAE17] mb-4 drop-shadow-[0_0_15px_rgba(251,174,23,0.6)]" />
+               <h2 className="text-3xl font-black italic uppercase text-white mb-6">CONGRATS!</h2>
+               
+               {/* Prize Badge - Pill styled to match the yellow reference */}
                {currentPrizeTier && (
-                 <div className="inline-flex items-center gap-6 px-10 py-4 bg-secondary text-black rounded-full font-black uppercase tracking-tighter glow-gold shadow-2xl scale-110 mb-2">
-                   <span className="text-5xl drop-shadow-lg">{currentPrizeTier.icon}</span>
-                   <span className="w-px h-10 bg-black/20" />
-                   <span className="text-3xl italic drop-shadow-md">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
+                 <div className="relative group">
+                   <div className="absolute inset-0 bg-[#FBAE17] blur-2xl opacity-30 group-hover:opacity-50 transition-opacity" />
+                   <div className="relative inline-flex items-center gap-6 px-12 py-5 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter shadow-2xl scale-110 mb-4 border-b-4 border-black/10">
+                     <span className="text-5xl drop-shadow-md">{currentPrizeTier.icon}</span>
+                     <span className="w-px h-10 bg-black/20 mx-2" />
+                     <span className="text-4xl italic drop-shadow-sm">{(currentPrizeTier.valueMMK || 0).toLocaleString()} MMK</span>
+                   </div>
                  </div>
                )}
             </div>
-            <div className="flex flex-col items-center mt-6">
-                <div className="relative w-48 h-48 rounded-[2rem] overflow-hidden border-4 border-primary/50 shadow-2xl mb-6 group">
+
+            <div className="flex flex-col items-center mt-4">
+                {/* Winner Photo - Rounded with magenta glow */}
+                <div className="relative w-52 h-52 rounded-[2.5rem] overflow-hidden border-4 border-[#ED008C]/40 shadow-[0_0_40px_rgba(237,0,140,0.3)] mb-8">
                   {capturedWinner && (
-                    <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                    <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#ED008C]/20 to-transparent" />
                 </div>
                 
-                {/* Enhanced Winner Name Section */}
+                {/* Winner Identity */}
                 <motion.div 
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5 }}
-                  className="flex flex-col items-center gap-2"
+                  className="flex flex-col items-center gap-3"
                 >
-                  <div className="flex items-center gap-3">
-                    <MytelPayLogo className="w-8 h-8 drop-shadow-[0_0_10px_rgba(237,0,140,0.6)]" />
-                    <h2 className="text-4xl font-black text-gold uppercase italic tracking-tighter drop-shadow-[0_0_25px_rgba(237,0,140,0.5)]">
-                      {capturedWinner?.name}
-                    </h2>
-                  </div>
-                  <div className="relative group/pill">
-                    <div className="absolute inset-0 bg-primary/20 blur-md rounded-full opacity-0 group-hover/pill:opacity-100 transition-opacity" />
-                    <div className="relative text-[10px] text-white/80 font-black uppercase tracking-[0.3em] bg-black/40 backdrop-blur-md border border-white/10 px-6 py-2 rounded-full shadow-2xl">
-                      {capturedWinner?.department} <span className="text-primary mx-2">•</span> {capturedWinner?.title}
+                  <h2 className="text-4xl font-black text-[#FBAE17] uppercase italic tracking-tighter drop-shadow-[0_0_20px_rgba(251,174,23,0.4)]">
+                    {capturedWinner?.name}
+                  </h2>
+                  <div className="relative">
+                    <div className="relative text-[10px] text-white/90 font-black uppercase tracking-[0.25em] bg-black/40 backdrop-blur-md border border-white/10 px-8 py-2.5 rounded-full shadow-xl">
+                      {capturedWinner?.department} <span className="text-[#ED008C] mx-3">•</span> {capturedWinner?.title}
                     </div>
                   </div>
                 </motion.div>
             </div>
-            <div className="mt-10 w-full">
+
+            <div className="mt-12 w-full">
               <Button 
                 onClick={closeWinnerDialog} 
                 disabled={countdown > 0}
-                className="w-full h-16 text-lg text-white font-black bg-primary glow-pink uppercase italic tracking-widest rounded-2xl gap-3 disabled:opacity-70 border-b-4 border-black/20 hover:translate-y-0.5 hover:border-b-2 transition-all"
+                className="w-full h-16 text-lg text-white font-black bg-[#ED008C] hover:bg-[#ED008C]/90 shadow-[0_0_30px_rgba(237,0,140,0.4)] uppercase italic tracking-widest rounded-3xl gap-3 disabled:opacity-70 border-b-4 border-black/20 active:translate-y-0.5 active:border-b-2 transition-all"
               >
                 {countdown > 0 ? (
-                  <><Clock className="w-5 h-5 animate-spin" /> Wait {countdown}s</>
+                  <><Clock className="w-5 h-5 animate-spin" /> {countdown}S</>
                 ) : (
-                  "Continue Celebration"
+                  "CONTINUE CELEBRATION"
                 )}
               </Button>
             </div>
@@ -572,10 +571,8 @@ export default function DisplayPage() {
         <DialogContent className="bg-[#0a0005] border-secondary/50 shadow-[0_0_200px_rgba(255,215,0,0.3)] max-w-[95vw] p-0 overflow-hidden border-2 rounded-[4rem] flex h-[92vh] z-[100] outline-none">
           <FireworksEffect />
           
-          {/* Left Column: Header and Message */}
           <div className="w-[35%] flex flex-col border-r border-white/10 relative z-10 bg-black/40 backdrop-blur-md">
             <div className="p-12 flex-1 flex flex-col justify-center items-center text-center space-y-12">
-               {/* Header with MytelPay Logo */}
                <DialogHeader className="space-y-6 flex flex-col items-center text-center sm:text-center">
                  <motion.div
                    animate={{ scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }}
@@ -592,7 +589,6 @@ export default function DisplayPage() {
                  </DialogDescription>
                </DialogHeader>
 
-               {/* Message */}
                <motion.div 
                  initial={{ opacity: 0, y: 20 }}
                  animate={{ opacity: 1, y: 0 }}
@@ -614,7 +610,6 @@ export default function DisplayPage() {
             </div>
           </div>
 
-          {/* Right Column: Winner List (Sorted by Rank & Sequence) */}
           <div className="flex-1 flex flex-col relative z-10 bg-black/20">
             <div className="p-10 border-b border-white/5 bg-white/5 flex justify-between items-center backdrop-blur-sm">
                <h3 className="text-2xl font-black italic uppercase text-secondary">Honor Roll</h3>
@@ -651,7 +646,6 @@ export default function DisplayPage() {
                          isGrandWinner ? "border-4 border-secondary group-hover:scale-110" : "group-hover:scale-110"
                        )}>
                           <Image src={winner.imageUrl || "https://picsum.photos/seed/default/200/200"} alt={winner.name} fill className="object-cover" />
-                          {/* Prize Badge - Enlarged */}
                           <div className="absolute top-0 right-0 bg-secondary text-black w-14 h-14 flex items-center justify-center text-4xl rounded-bl-[1.5rem] font-black shadow-2xl z-10 border-l-2 border-b-2 border-black/10">
                             {winner.prizeIcon || '🎁'}
                           </div>
