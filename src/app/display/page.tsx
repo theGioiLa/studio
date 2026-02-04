@@ -497,7 +497,7 @@ export default function DisplayPage() {
         </aside>
       </main>
 
-      {/* Winner Reveal Dialog - Redesigned to match requested reference image */}
+      {/* Winner Reveal Dialog - Optimized for impactful presentation */}
       <Dialog open={showWinnerDialog} onOpenChange={(open) => { if (!open) closeWinnerDialog(); }}>
         <DialogContent className="bg-[#2D001C] border-[#FBAE17]/40 shadow-[0_0_100px_rgba(237,0,140,0.2)] max-w-lg p-0 overflow-hidden border-2 rounded-[3.5rem] z-[100] outline-none">
           <DialogHeader className="p-6 border-b border-white/5 bg-[#4A002E]">
@@ -510,10 +510,10 @@ export default function DisplayPage() {
                <Trophy className="w-14 h-14 text-[#FBAE17] mb-4 drop-shadow-[0_0_15px_rgba(251,174,23,0.6)]" />
                <h2 className="text-3xl font-black italic uppercase text-white mb-6">CONGRATS!</h2>
                
-               {/* Prize Badge - Pill styled to match the yellow reference */}
+               {/* Prize Badge - Refined Yellow Pill Layout */}
                {currentPrizeTier && (
                  <div className="relative group">
-                   <div className="absolute inset-0 bg-[#FBAE17] blur-2xl opacity-30 group-hover:opacity-50 transition-opacity" />
+                   <div className="absolute inset-0 bg-[#FBAE17] blur-3xl opacity-30 group-hover:opacity-50 transition-opacity" />
                    <div className="relative inline-flex items-center gap-6 px-12 py-5 bg-[#FBAE17] text-black rounded-full font-black uppercase tracking-tighter shadow-2xl scale-110 mb-4 border-b-4 border-black/10">
                      <span className="text-5xl drop-shadow-md">{currentPrizeTier.icon}</span>
                      <span className="w-px h-10 bg-black/20 mx-2" />
