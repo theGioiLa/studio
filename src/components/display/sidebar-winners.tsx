@@ -1,3 +1,4 @@
+
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,11 +12,25 @@ interface Winner {
   department: string;
   prizeIcon: string;
   timestamp: number;
+  prizeRank?: number;
 }
 
 export function SidebarWinners({ winners }: { winners: any[] }) {
-  // Sắp xếp theo thời gian mới nhất lên đầu
-  const sortedWinners = [...winners].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  /**
+   * Leaderboard Sorting Logic:
+   * 1. Priority by Prize Rank (1, 2, 3...)
+   * 2. Within same rank, sort by timestamp (earliest first)
+   */
+  const sortedWinners = [...winners].sort((a, b) => {
+    const rankA = a.prizeRank ?? 999;
+    const rankB = b.prizeRank ?? 999;
+    
+    if (rankA !== rankB) {
+      return rankA - rankB;
+    }
+    
+    return (a.timestamp || 0) - (b.timestamp || 0);
+  });
 
   return (
     <div className="space-y-4">
@@ -62,9 +77,9 @@ export function SidebarWinners({ winners }: { winners: any[] }) {
               </div>
             </div>
 
-            {/* Thứ tự thắng */}
+            {/* Thứ tự vị trí trong leaderboard đã sắp xếp */}
             <div className="text-primary font-black italic text-xl pr-2">
-              #{sortedWinners.length - idx}
+              #{idx + 1}
             </div>
           </motion.div>
         ))}

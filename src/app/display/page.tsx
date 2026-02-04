@@ -21,7 +21,7 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Sparkles } from 'lucide-react';
+import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -212,6 +212,21 @@ export default function DisplayPage() {
     return sorted[sorted.length - 1];
   }, [prizes, totalWinnersCount]);
 
+  /** 
+   * Specialized sorting logic for Leaderboard and Honor Roll:
+   * 1. Priority by Prize Rank (1 is highest)
+   * 2. Within same rank, sort by timestamp (earliest first)
+   */
+  const sortedWinners = useMemo(() => {
+    if (!winners) return [];
+    return [...winners].sort((a, b) => {
+      const rankA = a.prizeRank ?? 999;
+      const rankB = b.prizeRank ?? 999;
+      if (rankA !== rankB) return rankA - rankB;
+      return (a.timestamp || 0) - (b.timestamp || 0);
+    });
+  }, [winners]);
+
   const handlePickWinner = useCallback(async () => {
     if (!employees || !currentPrizeTier || processingLockRef.current) return;
     
@@ -287,7 +302,8 @@ export default function DisplayPage() {
           prizeId: currentPrizeTier?.id || 'unknown',
           prizeName: currentPrizeTier?.name || 'Gala Award',
           prizeIcon: currentPrizeTier?.icon || '🎁',
-          prizeValue: currentPrizeTier?.valueMMK || 0
+          prizeValue: currentPrizeTier?.valueMMK || 0,
+          prizeRank: currentPrizeTier?.rank || 999
         }, { merge: true });
         
         updateDocumentNonBlocking(doc(db, 'employees', winnerId), { status: 'won' });
@@ -482,7 +498,8 @@ export default function DisplayPage() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-            <SidebarWinners winners={winners || []} />
+            {/* Sorted Winners for Sidebar */}
+            <SidebarWinners winners={sortedWinners} />
           </div>
         </aside>
       </main>
@@ -580,7 +597,7 @@ export default function DisplayPage() {
             </div>
           </div>
 
-          {/* Right Column: Winner List */}
+          {/* Right Column: Winner List (Sorted by Rank & Sequence) */}
           <div className="flex-1 flex flex-col relative z-10 bg-black/20">
             <div className="p-10 border-b border-white/5 bg-white/5 flex justify-between items-center backdrop-blur-sm">
                <h3 className="text-2xl font-black italic uppercase text-secondary">Honor Roll</h3>
@@ -591,7 +608,7 @@ export default function DisplayPage() {
             
             <ScrollArea className="flex-1 p-10">
                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-12">
-                 {winners?.map((winner: any) => (
+                 {sortedWinners.map((winner: any) => (
                    <motion.div 
                      key={winner.id} 
                      initial={{ opacity: 0, scale: 0.8 }}
