@@ -66,7 +66,6 @@ function RemoteContent() {
   const [loggedInVip, setLoggedInVip] = useState<{ id: string; name: string; role: string } | null>(null);
   const [loginError, setLoginError] = useState('');
   const [isOptimisticSpinning, setIsOptimisticSpinning] = useState(false);
-  const [showDelayedQuota, setShowDelayedQuota] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -158,7 +157,7 @@ function RemoteContent() {
     }
     if (!currentPrize) currentPrize = sortedPrizes[sortedPrizes.length - 1];
 
-    // 2. Pick Winner (Centralized Logic)
+    // 2. Pick Winner
     const wonIds = new Set(winners?.map(w => w.employeeId) || []);
     const availablePool = employees.filter(e => e.status === 'available' && !wonIds.has(e.id));
     
@@ -173,7 +172,6 @@ function RemoteContent() {
       return;
     }
 
-    // Attempt AI selection for "fairness"
     let selectedWinnerId: string;
     try {
       const aiResult = await selectWinner({ employees: eligiblePool });
@@ -184,14 +182,14 @@ function RemoteContent() {
       selectedWinnerId = eligiblePool[Math.floor(Math.random() * eligiblePool.length)].id;
     }
 
-    // 3. Update Global State (Sync Point)
-    // First, start spinning on all screens
+    // 3. Update Global State
+    // Chốt kết quả ngay lập tức để đồng nhất trên mọi màn hình
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
       showResult: false,
       triggerBy: loggedInVip.name,
       lastUpdate: Date.now(),
-      currentWinnerId: '', // Infinite spin phase
+      currentWinnerId: selectedWinnerId,
     });
 
     // Update VIP Quota
@@ -200,14 +198,6 @@ function RemoteContent() {
       spinCount: (vipUsage?.spinCount || 0) + 1,
       maxSpins: vipUsage?.maxSpins || 0
     }, { merge: true });
-
-    // After a delay to allow for infinite spin tension, set the actual winner
-    setTimeout(() => {
-      updateDocumentNonBlocking(gameStateRef, {
-        currentWinnerId: selectedWinnerId,
-        lastUpdate: Date.now(),
-      });
-    }, 2500);
   };
 
   const handleContinue = () => {
@@ -245,14 +235,6 @@ function RemoteContent() {
             </div>
             {loginError && <div className="text-destructive text-xs font-black uppercase tracking-widest bg-destructive/10 py-3 rounded-xl px-4">{loginError}</div>}
             <Button type="submit" className="w-full h-16 text-xl font-black bg-primary uppercase italic tracking-widest rounded-2xl">Connect Device</Button>
-            
-            <div className="flex justify-center pt-2">
-              <Link href="/">
-                <Button variant="ghost" type="button" className="text-white/20 hover:text-white/60 uppercase text-[10px] font-black tracking-[0.2em] gap-2 hover:bg-transparent">
-                  <Home className="w-3 h-3" /> Back to Home
-                </Button>
-              </Link>
-            </div>
           </form>
         </motion.div>
       </div>
@@ -261,21 +243,12 @@ function RemoteContent() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center p-6 relative overflow-hidden">
-      <div className="absolute top-8 left-8 z-50">
-        <Link href="/">
-          <Button variant="ghost" size="sm" className="text-white/40 hover:text-white uppercase text-[10px] font-black tracking-widest gap-2 bg-white/5 rounded-full px-4 h-10">
-            <ArrowLeft className="w-4 h-4" /> Exit
-          </Button>
-        </Link>
-      </div>
-
       <div className="text-center w-full mt-24 mb-8 flex flex-col items-center relative z-10">
         <div className="inline-flex items-center gap-3 px-6 py-2 rounded-full bg-secondary/10 border border-secondary/30 mb-6">
           <Crown className="w-4 h-4 text-secondary" />
           <span className="text-secondary font-black uppercase tracking-widest text-[11px]">{loggedInVip.role}</span>
         </div>
         <h1 className="text-4xl font-black text-white italic uppercase tracking-tighter leading-tight px-4">{loggedInVip.name}</h1>
-        
         <div className="mt-4 flex items-center gap-4">
           <div className="px-4 py-1.5 bg-white/5 rounded-full border border-white/10">
             <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Remaining Spins: </span>
@@ -295,74 +268,36 @@ function RemoteContent() {
           ) : (gameState?.showResult && winnerData) ? (
             <motion.div 
               key="winner" 
-              initial={{ opacity: 0, scale: 0.8, y: 20 }} 
-              animate={{ opacity: 1, scale: 1, y: 0 }} 
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="flex flex-col items-center justify-center text-center w-full p-8 bg-secondary/10 border-2 border-secondary/40 rounded-[3.5rem] shadow-[0_0_80px_rgba(247,148,29,0.15)] backdrop-blur-3xl"
+              initial={{ opacity: 0, scale: 0.8 }} 
+              animate={{ opacity: 1, scale: 1 }} 
+              className="flex flex-col items-center justify-center text-center w-full p-8 bg-secondary/10 border-2 border-secondary/40 rounded-[3.5rem] backdrop-blur-3xl"
             >
-              <div className="relative mb-6">
-                <div className="absolute inset-0 bg-secondary blur-3xl opacity-20 animate-pulse" />
-                <Trophy className="w-20 h-20 text-secondary relative z-10 animate-bounce" />
-              </div>
-              <h2 className="text-xl font-black text-white uppercase italic mb-6 tracking-widest">Winner Found!</h2>
-              
+              <Trophy className="w-20 h-20 text-secondary mb-6 animate-bounce" />
               <div className="relative w-48 h-48 rounded-[2.5rem] overflow-hidden border-4 border-secondary shadow-2xl mb-6">
-                <Image 
-                  src={winnerData.imageUrl || `https://picsum.photos/seed/${winnerData.id}/400/400`} 
-                  alt={winnerData.name} 
-                  fill 
-                  className="object-cover" 
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                <Image src={winnerData.imageUrl || `https://picsum.photos/seed/${winnerData.id}/400/400`} alt={winnerData.name} fill className="object-cover" />
               </div>
-              
               <h3 className="text-3xl font-black text-secondary uppercase italic tracking-tighter mb-2 leading-tight">{winnerData.name}</h3>
-              <div className="flex flex-col gap-1 mb-10">
-                <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em]">{winnerData.department}</p>
-                <div className="inline-flex items-center gap-2 justify-center">
-                  <Star className="w-3 h-3 text-primary fill-primary" />
-                  <p className="text-[11px] text-primary font-bold uppercase tracking-widest italic">{winnerData.title}</p>
-                  <Star className="w-3 h-3 text-primary fill-primary" />
-                </div>
-              </div>
-
-              <div className="w-full">
-                <Button 
-                  onClick={handleContinue}
-                  disabled={countdown > 0}
-                  className="w-full h-16 bg-primary text-white font-black uppercase italic tracking-widest rounded-2xl glow-pink border-b-4 border-black/20 flex items-center justify-center gap-3 disabled:opacity-70"
-                >
-                  {countdown > 0 ? (
-                    <><Clock className="w-5 h-5 animate-spin" /> Wait {countdown}s</>
-                  ) : (
-                    <>Continue <ChevronRight className="w-5 h-5" /></>
-                  )}
-                </Button>
-              </div>
+              <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em] mb-10">{winnerData.department}</p>
+              <Button onClick={handleContinue} disabled={countdown > 0} className="w-full h-16 bg-primary text-white font-black uppercase italic tracking-widest rounded-2xl glow-pink border-b-4 border-black/20 flex items-center justify-center gap-3 disabled:opacity-70">
+                {countdown > 0 ? <><Clock className="w-5 h-5 animate-spin" /> {countdown}s</> : <>Continue <ChevronRight className="w-5 h-5" /></>}
+              </Button>
             </motion.div>
           ) : (gameState?.isSpinning || isOptimisticSpinning) ? (
             <motion.div key="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center text-center w-full">
               <div className="relative w-64 h-64 flex items-center justify-center mb-10">
-                <Loader2 className="w-full h-full text-primary animate-spin opacity-20" />
                 <div className="absolute inset-0 border-8 border-primary border-t-transparent rounded-full animate-spin" />
                 <Sparkles className="absolute w-20 h-20 text-secondary animate-pulse" />
               </div>
               <div className="text-primary text-4xl font-black italic uppercase animate-pulse">Spinning...</div>
             </motion.div>
           ) : (!hasSpinsLeft) ? (
-            <motion.div key="quota" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center p-12 bg-secondary/10 backdrop-blur-2xl rounded-[3rem] border-2 border-secondary/20 flex flex-col items-center w-full shadow-[0_0_50px_rgba(255,215,0,0.1)]">
+            <motion.div key="quota" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-secondary/10 rounded-[3rem] border-2 border-secondary/20 flex flex-col items-center w-full">
                <CheckCircle className="w-16 h-16 text-secondary mb-6" />
-               <h2 className="text-2xl font-black text-white uppercase italic mb-2 tracking-tighter">Session Complete</h2>
-               <p className="text-white/80 text-[11px] font-bold uppercase tracking-[0.15em] leading-relaxed">Thank you VVIP for completing your allocated spins.</p>
+               <h2 className="text-2xl font-black text-white uppercase italic mb-2">Done</h2>
+               <p className="text-white/80 text-[11px] font-bold uppercase tracking-[0.15em]">All spins completed.</p>
             </motion.div>
           ) : (
-            <motion.button
-              key="spin"
-              onClick={handleSpin}
-              whileTap={{ scale: 0.95 }}
-              className="w-64 h-64 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black shadow-[0_0_60px_rgba(237,0,140,0.5)] transition-all relative group"
-            >
-              <div className="absolute inset-[-10px] rounded-full border-2 border-primary/20 animate-ping" />
+            <motion.button onClick={handleSpin} whileTap={{ scale: 0.95 }} className="w-64 h-64 rounded-full bg-primary flex flex-col items-center justify-center text-white font-black shadow-[0_0_60px_rgba(237,0,140,0.5)] relative">
               <span className="text-5xl italic tracking-tighter">SPIN</span>
               <span className="text-[10px] uppercase tracking-[0.3em] mt-4 opacity-60 font-black">Tap to Start</span>
             </motion.button>
@@ -370,11 +305,9 @@ function RemoteContent() {
         </AnimatePresence>
       </div>
 
-      <div className="mt-auto py-12 text-center flex flex-col items-center z-10 w-full">
-         <div className="flex items-center gap-3 px-6 py-3 bg-white/5 rounded-full border border-white/10">
-            <div className={`w-3 h-3 rounded-full ${gameState ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Gala Uplink: Connected</span>
-         </div>
+      <div className="mt-auto py-12 flex items-center gap-3 px-6 py-3 bg-white/5 rounded-full border border-white/10">
+        <div className="w-3 h-3 rounded-full bg-green-500 animate-pulse" />
+        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Gala Uplink: Active</span>
       </div>
     </div>
   );

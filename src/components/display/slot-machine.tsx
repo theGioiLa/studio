@@ -19,9 +19,9 @@ interface SlotMachineProps {
   isSpinning: boolean;
   onFinish?: () => void;
   winnerId?: string;
+  lastUpdate?: number;
 }
 
-// Optimized employee card component to avoid unnecessary re-renders
 const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isStopping }: { 
   emp: Employee, 
   isWinner: boolean, 
@@ -45,7 +45,7 @@ const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isSt
           fill 
           className={cn(
             "object-cover transition-all duration-300", 
-            isSpinning && !isStopping && "blur-[1px] opacity-80"
+            (isSpinning || isStopping) && "blur-[1px] opacity-80"
           )}
           sizes="260px"
         />
@@ -55,18 +55,6 @@ const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isSt
           <h3 className="text-2xl font-black tracking-tight uppercase italic text-gold leading-tight truncate">{emp.name}</h3>
           <p className="text-[10px] text-primary font-bold uppercase tracking-[0.2em] mt-2 truncate">{emp.title}</p>
         </div>
-        
-        <AnimatePresence>
-          {isHighlighted && (
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.5, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="absolute top-6 right-6 bg-secondary text-black font-black px-4 py-1.5 rounded-full text-[10px] uppercase italic animate-pulse glow-gold z-50"
-            >
-              WINNER
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );
@@ -74,18 +62,20 @@ const EmployeeCard = React.memo(({ emp, isWinner, showWinnerUI, isSpinning, isSt
 
 EmployeeCard.displayName = 'EmployeeCard';
 
-export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotMachineProps) {
+export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpdate }: SlotMachineProps) {
   const controls = useAnimation();
   const [showWinnerUI, setShowWinnerUI] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
+  const stopInitiatedRef = useRef<string | null>(null);
   
-  const stopOffsetRef = useRef(140);
   const itemWidth = 280; // 260px width + 20px gap
   
   // Render enough items for a smooth loop
   const repeatedEmployees = useMemo(() => {
     if (employees.length === 0) return [];
-    return Array(12).fill(employees).flat();
+    // Ensure we have enough items to handle the long deceleration slide
+    const multiplier = Math.max(15, Math.ceil(4000 / (employees.length * itemWidth)));
+    return Array(multiplier).fill(employees).flat();
   }, [employees]);
 
   const fullLoopWidth = (employees.length || 1) * itemWidth;
@@ -93,83 +83,75 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
   useEffect(() => {
     if (employees.length === 0) return;
 
-    // Fast infinite spin phase
-    if (isSpinning && !winnerId && !isStopping) {
-      setShowWinnerUI(false);
-      controls.start({
-        x: [0, -fullLoopWidth],
-        transition: {
-          x: {
-            duration: 0.7, 
-            ease: "linear",
-            repeat: Infinity,
-          }
-        }
-      });
-    } 
-    // Deceleration phase when winner is picked
-    else if (isSpinning && winnerId && !isStopping && !showWinnerUI) {
-      setIsStopping(true);
-      
-      const winnerIndex = employees.findIndex(e => e.id === winnerId);
-      if (winnerIndex !== -1) {
-        // Random stop offset in center area
-        stopOffsetRef.current = 140 + (Math.random() - 0.5) * 80;
-
-        // Target a set near the end of the loop
-        const targetSetIndex = 9; 
-        const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth + stopOffsetRef.current );
-
+    if (isSpinning && winnerId) {
+      // If a new spin just started, or we haven't handled this winner yet
+      if (stopInitiatedRef.current !== `${winnerId}-${lastUpdate}`) {
+        setShowWinnerUI(false);
+        setIsStopping(false);
+        
+        // Phase 1: Rapid Linear Spin
         controls.start({
-          x: targetX,
+          x: [0, -fullLoopWidth],
           transition: {
-            duration: 6.0, 
-            ease: [0.2, 1, 0.3, 1], 
+            x: {
+              duration: 1.5, // Natural speed
+              ease: "linear",
+              repeat: Infinity,
+            }
           }
-        }).then(() => {
-          setShowWinnerUI(true);
-          setIsStopping(false);
-          if (onFinish) onFinish();
         });
+
+        // Phase 2: Deceleration after a fixed "tension" delay
+        const minSpinTime = 3000; // Minimum 3 seconds of spinning for drama
+        const elapsedSinceUpdate = Date.now() - (lastUpdate || Date.now());
+        const remainingWait = Math.max(0, minSpinTime - elapsedSinceUpdate);
+
+        const stopTimer = setTimeout(() => {
+          stopInitiatedRef.current = `${winnerId}-${lastUpdate}`;
+          setIsStopping(true);
+          
+          const winnerIndex = employees.findIndex(e => e.id === winnerId);
+          if (winnerIndex !== -1) {
+            // Pick a safe set towards the middle-end of our repeated array to stop at
+            const targetSetIndex = 12; 
+            const stopOffset = 140; // Center the card
+            const targetX = -( (targetSetIndex * employees.length + winnerIndex) * itemWidth + stopOffset );
+
+            controls.start({
+              x: targetX,
+              transition: {
+                duration: 6.0, 
+                ease: [0.15, 0, 0.1, 1], // Very dramatic slow down
+              }
+            }).then(() => {
+              setShowWinnerUI(true);
+              setIsStopping(false);
+              if (onFinish) onFinish();
+            });
+          }
+        }, remainingWait);
+
+        return () => clearTimeout(stopTimer);
       }
-    } 
-    // Reset phase
-    else if (!isSpinning && !winnerId) {
+    } else if (!isSpinning && !winnerId) {
+      // Idle / Reset state
       controls.stop();
       controls.set({ x: 0 });
       setShowWinnerUI(false);
       setIsStopping(false);
+      stopInitiatedRef.current = null;
     }
-  }, [isSpinning, winnerId, employees, controls, fullLoopWidth, isStopping, showWinnerUI, onFinish]);
+  }, [isSpinning, winnerId, lastUpdate, employees, controls, fullLoopWidth, onFinish]);
 
   return (
     <div 
       className="relative w-full h-[520px] overflow-hidden flex items-center bg-black/40 rounded-[3rem] border border-white/5 backdrop-blur-sm"
       style={{ contain: 'paint layout' }}
     >
-      {/* Gold selection borders */}
+      {/* Selection indicators */}
       <div className="absolute left-1/2 top-0 bottom-0 w-[300px] -translate-x-1/2 z-20 pointer-events-none">
         <div className="absolute inset-y-0 left-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
         <div className="absolute inset-y-0 right-0 w-1 bg-secondary shadow-[0_0_20px_rgba(247,148,29,0.8)]" />
-        <div className="absolute inset-0 bg-secondary/5" />
-      </div>
-
-      {/* Centered indicators pointing towards the middle */}
-      <div className="absolute left-1/2 top-2 z-30 -translate-x-1/2 pointer-events-none flex flex-col items-center">
-        <motion.div 
-          animate={{ y: [0, 10, 0] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          className="w-10 h-10 bg-secondary shadow-[0_0_30px_rgba(255,215,0,1)]" 
-          style={{ clipPath: 'polygon(100% 0, 0 0, 50% 100%)' }} 
-        />
-      </div>
-      <div className="absolute left-1/2 bottom-2 z-30 -translate-x-1/2 pointer-events-none flex flex-col items-center">
-        <motion.div 
-          animate={{ y: [0, -10, 0] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          className="w-10 h-10 bg-secondary shadow-[0_0_30px_rgba(255,215,0,1)]" 
-          style={{ clipPath: 'polygon(50% 0, 0 100%, 100% 100%)' }} 
-        />
       </div>
 
       <motion.div
@@ -191,8 +173,8 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId }: SlotM
       </motion.div>
 
       {/* Side fades */}
-      <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
-      <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none transform translate-z-0" />
+      <div className="absolute inset-y-0 left-0 w-80 bg-gradient-to-r from-background via-background/60 to-transparent z-10 pointer-events-none" />
+      <div className="absolute inset-y-0 right-0 w-80 bg-gradient-to-l from-background via-background/60 to-transparent z-10 pointer-events-none" />
     </div>
   );
 }
