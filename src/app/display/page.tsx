@@ -21,14 +21,12 @@ import { SidebarWinners } from '@/components/display/sidebar-winners';
 import { useToast } from '@/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
-import { RefreshCcw, Home, Clock, Trophy, Users, CheckCircle2, BarChart3, Star, Crown, ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { RefreshCcw, Home, Clock, Trophy, Users } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -38,12 +36,9 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  DialogDescription,
   DialogHeader,
 } from "@/components/ui/dialog";
 import Image from 'next/image';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { motion, AnimatePresence as FramerAnimatePresence } from 'framer-motion';
 
 function MytelPayLogo({ className }: { className?: string }) {
   return (
@@ -256,7 +251,7 @@ export default function DisplayPage() {
               <AlertDialogHeader><AlertDialogTitle>Confirm Session Reset</AlertDialogTitle></AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleReset}>Confirm</AlertDialogAction>
+                <AlertDialogAction onClick={handleReset} className="bg-primary hover:bg-primary/90">Confirm</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -295,9 +290,12 @@ export default function DisplayPage() {
             <div className="relative w-40 h-40 rounded-[2rem] overflow-hidden border-4 border-[#ED008C]/40 mb-4 shadow-2xl">
               {capturedWinner && <Image src={capturedWinner.imageUrl || "https://picsum.photos/seed/winner/400/400"} alt="Winner" fill className="object-cover" />}
             </div>
-            <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic mb-2 text-center">{capturedWinner?.name}</h2>
+            <div className="flex items-center gap-2 mb-2">
+              <MytelPayLogo className="w-6 h-6" />
+              <h2 className="text-2xl font-black text-[#FBAE17] uppercase italic text-center drop-shadow-[0_0_10px_rgba(251,174,23,0.4)]">{capturedWinner?.name}</h2>
+            </div>
             <div className="text-[8px] text-white/90 font-black uppercase tracking-[0.2em] bg-black/40 px-6 py-2 rounded-full border border-white/10 mb-6">{capturedWinner?.department} • {capturedWinner?.title}</div>
-            <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-14 text-sm text-white font-black bg-[#ED008C] uppercase italic tracking-widest rounded-2xl border-b-4 border-black/20 active:translate-y-0.5">
+            <Button onClick={closeWinnerDialog} disabled={countdown > 0} className="w-full h-14 text-sm text-white font-black bg-[#ED008C] uppercase italic tracking-widest rounded-2xl border-b-4 border-black/20 active:translate-y-0.5 glow-pink">
               {countdown > 0 ? <><Clock className="w-4 h-4 animate-spin mr-2" /> {countdown}S</> : "CONTINUE CELEBRATION"}
             </Button>
           </div>

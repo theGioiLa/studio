@@ -17,7 +17,7 @@ import {
 } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ArrowLeft, Crown, Loader2, Sparkles, Home, CheckCircle, Star, Key, ChevronRight, Clock } from 'lucide-react';
+import { Trophy, Crown, Loader2, Sparkles, Key, ChevronRight, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { selectWinner } from '@/ai/flows/automated-winner-selection';
@@ -96,31 +96,35 @@ function RemoteContent() {
   const isMyTurn = gameState?.activeVip === loggedInVip?.id;
   const hasSpinsLeft = (vipUsage?.maxSpins || 0) > (vipUsage?.spinCount || 0);
 
+  // Synchronize optimistic state with Firestore
   useEffect(() => {
-    if (gameState?.showResult && winnerData) {
-      setCountdown(5);
-    } else {
-      setCountdown(0);
-    }
-  }, [gameState?.showResult, winnerData?.id]);
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (countdown > 0) {
-      timer = setInterval(() => {
-        setCountdown((prev) => (prev <= 0 ? 0 : prev - 1));
-      }, 1000);
-    }
-    return () => { if (timer) clearInterval(timer); };
-  }, [countdown]);
-
-  useEffect(() => {
-    if (!gameState?.isSpinning && !gameState?.showResult && !gameState?.currentWinnerId) {
+    if (!gameState?.isSpinning && !gameState?.showResult) {
       setIsOptimisticSpinning(false);
-    } else if (gameState?.isSpinning || gameState?.showResult) {
+    }
+    if (gameState?.isSpinning) {
       setIsOptimisticSpinning(true);
     }
-  }, [gameState?.isSpinning, gameState?.showResult, gameState?.currentWinnerId]);
+    if (gameState?.showResult) {
+      setIsOptimisticSpinning(false);
+    }
+  }, [gameState?.isSpinning, gameState?.showResult]);
+
+  // Handle Countdown for Continue button
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (gameState?.showResult && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => Math.max(0, prev - 1));
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [gameState?.showResult, countdown]);
+
+  useEffect(() => {
+    if (gameState?.showResult && !isOptimisticSpinning) {
+      setCountdown(5);
+    }
+  }, [gameState?.showResult, isOptimisticSpinning]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,7 +187,6 @@ function RemoteContent() {
     }
 
     // 3. Update Global State
-    // Chốt kết quả ngay lập tức để đồng nhất trên mọi màn hình
     updateDocumentNonBlocking(gameStateRef, {
       isSpinning: true,
       showResult: false,
@@ -265,19 +268,28 @@ function RemoteContent() {
                <h2 className="text-2xl font-black text-white uppercase italic mb-2">Locked</h2>
                <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em]">Waiting for MC authorization...</p>
             </motion.div>
-          ) : (gameState?.showResult && winnerData) ? (
+          ) : (gameState?.showResult) ? (
             <motion.div 
               key="winner" 
               initial={{ opacity: 0, scale: 0.8 }} 
               animate={{ opacity: 1, scale: 1 }} 
               className="flex flex-col items-center justify-center text-center w-full p-8 bg-secondary/10 border-2 border-secondary/40 rounded-[3.5rem] backdrop-blur-3xl"
             >
-              <Trophy className="w-20 h-20 text-secondary mb-6 animate-bounce" />
-              <div className="relative w-48 h-48 rounded-[2.5rem] overflow-hidden border-4 border-secondary shadow-2xl mb-6">
-                <Image src={winnerData.imageUrl || `https://picsum.photos/seed/${winnerData.id}/400/400`} alt={winnerData.name} fill className="object-cover" />
-              </div>
-              <h3 className="text-3xl font-black text-secondary uppercase italic tracking-tighter mb-2 leading-tight">{winnerData.name}</h3>
-              <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em] mb-10">{winnerData.department}</p>
+              {winnerData ? (
+                <>
+                  <Trophy className="w-20 h-20 text-secondary mb-6 animate-bounce" />
+                  <div className="relative w-48 h-48 rounded-[2.5rem] overflow-hidden border-4 border-secondary shadow-2xl mb-6">
+                    <Image src={winnerData.imageUrl || `https://picsum.photos/seed/${winnerData.id}/400/400`} alt={winnerData.name} fill className="object-cover" />
+                  </div>
+                  <h3 className="text-3xl font-black text-secondary uppercase italic tracking-tighter mb-2 leading-tight">{winnerData.name}</h3>
+                  <p className="text-[10px] text-white/40 font-black uppercase tracking-[0.3em] mb-10">{winnerData.department}</p>
+                </>
+              ) : (
+                <div className="flex flex-col items-center py-12">
+                   <Loader2 className="w-12 h-12 text-secondary animate-spin mb-4" />
+                   <p className="text-secondary font-bold uppercase text-[10px] tracking-widest">Loading Result...</p>
+                </div>
+              )}
               <Button onClick={handleContinue} disabled={countdown > 0} className="w-full h-16 bg-primary text-white font-black uppercase italic tracking-widest rounded-2xl glow-pink border-b-4 border-black/20 flex items-center justify-center gap-3 disabled:opacity-70">
                 {countdown > 0 ? <><Clock className="w-5 h-5 animate-spin" /> {countdown}s</> : <>Continue <ChevronRight className="w-5 h-5" /></>}
               </Button>
@@ -292,7 +304,7 @@ function RemoteContent() {
             </motion.div>
           ) : (!hasSpinsLeft) ? (
             <motion.div key="quota" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center p-12 bg-secondary/10 rounded-[3rem] border-2 border-secondary/20 flex flex-col items-center w-full">
-               <CheckCircle className="w-16 h-16 text-secondary mb-6" />
+               <Trophy className="w-16 h-16 text-secondary mb-6" />
                <h2 className="text-2xl font-black text-white uppercase italic mb-2">Done</h2>
                <p className="text-white/80 text-[11px] font-bold uppercase tracking-[0.15em]">All spins completed.</p>
             </motion.div>

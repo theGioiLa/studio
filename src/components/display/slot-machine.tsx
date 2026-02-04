@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { motion, useAnimation, AnimatePresence } from 'framer-motion';
+import { motion, useAnimation } from 'framer-motion';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
@@ -74,7 +74,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
     if (employees.length === 0) return [];
     const multiplier = Math.max(15, Math.ceil(4000 / (employees.length * itemWidth)));
     return Array(multiplier).fill(employees).flat();
-  }, [employees]);
+  }, [employees, itemWidth]);
 
   const fullLoopWidth = (employees.length || 1) * itemWidth;
 
@@ -90,7 +90,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
           x: [0, -fullLoopWidth],
           transition: {
             x: {
-              duration: 1.5,
+              duration: 2.5, // Smoother linear spin
               ease: "linear",
               repeat: Infinity,
             }
@@ -134,7 +134,7 @@ export function SlotMachine({ employees, isSpinning, onFinish, winnerId, lastUpd
       setIsStopping(false);
       stopInitiatedRef.current = null;
     }
-  }, [isSpinning, winnerId, lastUpdate, employees, controls, fullLoopWidth, onFinish]);
+  }, [isSpinning, winnerId, lastUpdate, employees, controls, fullLoopWidth, onFinish, itemWidth]);
 
   return (
     <div 
