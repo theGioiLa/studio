@@ -344,6 +344,39 @@ export default function DisplayPage() {
     winnerDialogTriggeredRef.current = null;
   };
 
+  const handleReset = async () => {
+    setIsResetting(true);
+    try {
+      // 1. Clear winners
+      const winnersSnap = await getDocs(collection(db, 'winners'));
+      winnersSnap.forEach((d) => deleteDocumentNonBlocking(doc(db, 'winners', d.id)));
+
+      // 2. Reset employees status
+      const employeesSnap = await getDocs(collection(db, 'employees'));
+      employeesSnap.forEach((d) => updateDocumentNonBlocking(doc(db, 'employees', d.id), { status: 'available' }));
+
+      // 3. Clear VIP usage
+      const usageSnap = await getDocs(collection(db, 'vipUsage'));
+      usageSnap.forEach((d) => deleteDocumentNonBlocking(doc(db, 'vipUsage', d.id)));
+
+      // 4. Reset Game State
+      setDocumentNonBlocking(gameStateRef, {
+        isSpinning: false,
+        showResult: false,
+        triggerBy: '',
+        currentWinnerId: '',
+        mode: 'live',
+        lastUpdate: Date.now()
+      }, { merge: true });
+
+      toast({ title: "Session Reset", description: "All data cleared successfully." });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Reset Failed", description: "Error during system wipe." });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   if (gameState === undefined) return (
     <div className="h-screen bg-background flex flex-col items-center justify-center gap-8">
       <div className="w-24 h-24 relative">
